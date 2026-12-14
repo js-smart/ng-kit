@@ -1,15 +1,13 @@
-import { Component, Inject, ChangeDetectionStrategy } from '@angular/core';
-import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatButtonModule } from '@angular/material/button';
-import { MatDividerModule } from '@angular/material/divider';
+import { ChangeDetectionStrategy, Component, Inject } from '@angular/core';
+import { MatButton } from '@angular/material/button';
+import { MatDivider } from '@angular/material/divider';
+import { MAT_DIALOG_DATA, MatDialogActions, MatDialogContent, MatDialogRef, MatDialogTitle } from '@angular/material/dialog';
 
 @Component({
 	selector: 'app-confirm-dialog',
-	imports: [MatButtonModule, MatDividerModule, MatDialogModule],
+	imports: [MatButton, MatDivider, MatDialogActions, MatDialogContent, MatDialogTitle],
 	template: `
-		<div class="mat-dialog-title" style="text-align: center">
-			<h3 class="m-3 mat-headline-5	">{{ title }}</h3>
-		</div>
+		<h2 mat-dialog-title style="text-align: center">{{ title }}</h2>
 
 		<mat-divider></mat-divider>
 		<div mat-dialog-content style="margin: 20px">
@@ -17,41 +15,48 @@ import { MatDividerModule } from '@angular/material/divider';
 		</div>
 
 		<div align="end" class="modal-footer" mat-dialog-actions>
-			<button (click)="onDismiss()" mat-raised-button>No</button>
-			<button (click)="onConfirm()" class="primary-button" mat-raised-button>Yes</button>
+			<button (click)="onDismiss()" matButton="elevated" type="button">{{ data.cancelLabel ?? 'No' }}</button>
+			<button (click)="onConfirm()" class="primary-button" matButton="elevated" type="button">{{ data.confirmLabel ?? 'Yes' }}</button>
 		</div>
 	`,
-	changeDetection: ChangeDetectionStrategy.Eager,
-	styles: [],
+	changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class ConfirmDialogComponent {
+	/** Visible dialog title. */
 	title: string;
+	/** Visible confirmation message. */
 	message: string;
 
+	/** Constructor injection preserves the public super(data, dialogRef) call used by subclasses. */
 	constructor(
 		@Inject(MAT_DIALOG_DATA) public data: ConfirmDialogData,
 		public dialogRef: MatDialogRef<ConfirmDialogComponent>,
 	) {
-		// Update view with given values
 		this.title = data.title;
 		this.message = data.message;
 	}
 
-	onDismiss() {
-		// Close the dialog, return true
+	/** Closes the dialog with a false result. */
+	onDismiss(): void {
 		this.dialogRef.close(false);
 	}
 
-	onConfirm() {
-		// Close the dialog, return true
+	/** Closes the dialog with a true result. */
+	onConfirm(): void {
 		this.dialogRef.close(true);
 	}
 }
 
 /**
- * Class to represent confirm dialog model.
+ * Data for a confirmation dialog.
  */
 export interface ConfirmDialogData {
+	/** Visible title and accessible name of the dialog. */
 	title: string;
+	/** Question or action the user is asked to confirm. */
 	message: string;
+	/** Label for the cancel button. Defaults to No. */
+	cancelLabel?: string;
+	/** Label for the confirmation button. Defaults to Yes. */
+	confirmLabel?: string;
 }

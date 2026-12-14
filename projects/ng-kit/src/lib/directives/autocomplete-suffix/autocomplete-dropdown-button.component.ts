@@ -1,4 +1,4 @@
-import { Component, output, signal, ChangeDetectionStrategy } from '@angular/core';
+import { Component, input, output, signal, ChangeDetectionStrategy } from '@angular/core';
 import { MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 
@@ -6,11 +6,12 @@ import { MatIcon } from '@angular/material/icon';
 	selector: 'autocomplete-dropdown-button',
 	standalone: true,
 	imports: [MatIconButton, MatIcon],
-	changeDetection: ChangeDetectionStrategy.Eager,
+	changeDetection: ChangeDetectionStrategy.OnPush,
 	template: `
 		<button
 			mat-icon-button
 			type="button"
+			[disabled]="disabled()"
 			style="padding: 0 !important; width: 32px; height: 32px;"
 			[attr.aria-label]="expanded() ? 'Close options' : 'Open options'"
 			(click)="clicked.emit($event)">
@@ -20,5 +21,8 @@ import { MatIcon } from '@angular/material/icon';
 })
 export class AutocompleteDropdownButtonComponent {
 	readonly expanded = signal(false);
+	/** Disable interaction when the input is unavailable. */
+	readonly disabled = input(false);
+	/** Native click from the suffix action. */
 	readonly clicked = output<MouseEvent>();
 }

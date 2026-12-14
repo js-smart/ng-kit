@@ -34,8 +34,12 @@ const snackBarConfig = getSnackBarDemoConfig();
 					</ul>
 					<p>
 						The service is <code>providedIn: 'root'</code>, so it is available everywhere without extra wiring. Each method accepts an
-						optional options object to override the <code>duration</code>, <code>horizontalPosition</code>, <code>verticalPosition</code>,
-						and <code>panelClass</code>. By default snack bars appear at the top-right and dismiss after 5 seconds.
+						optional options object to override the duration, position, panel class, and close label. By default snack bars appear at the
+						top-right and dismiss after 5 seconds.
+					</p>
+					<p>
+						For the colored variants, add <code>&#64;import '&#64;js-smart/ng-kit/snack-bar.css';</code> to your application's global
+						stylesheet alongside your Angular Material theme.
 					</p>
 				</section>
 			</div>
@@ -79,7 +83,7 @@ const snackBarConfig = getSnackBarDemoConfig();
 							</tr>
 							<tr>
 								<td><code>open</code></td>
-								<td><code>(message: string) =&gt; void</code></td>
+								<td><code>(message: string, options?: MatSnackBarOptions) =&gt; void</code></td>
 								<td>Opens a generic snack bar with a Close action</td>
 							</tr>
 						</tbody>
@@ -130,7 +134,7 @@ const snackBarConfig = getSnackBarDemoConfig();
 							<tr>
 								<td><code>duration</code></td>
 								<td><code>number</code></td>
-								<td>Override the open duration for this call</td>
+								<td>Open duration in milliseconds. Use zero to keep it open until dismissed.</td>
 							</tr>
 							<tr>
 								<td><code>horizontalPosition</code></td>
@@ -146,6 +150,11 @@ const snackBarConfig = getSnackBarDemoConfig();
 								<td><code>panelClass</code></td>
 								<td><code>string | string[]</code></td>
 								<td>Custom panel class(es) for styling</td>
+							</tr>
+							<tr>
+								<td><code>closeLabel</code></td>
+								<td><code>string</code></td>
+								<td>Accessible name of the close action. Defaults to Close.</td>
 							</tr>
 						</tbody>
 					</table>

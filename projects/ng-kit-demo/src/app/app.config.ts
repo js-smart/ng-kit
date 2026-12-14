@@ -5,7 +5,7 @@ import { FormsModule, ReactiveFormsModule } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatNativeDateModule } from '@angular/material/core';
 import { MatDatepickerModule } from '@angular/material/datepicker';
-import { MAT_DIALOG_DEFAULT_OPTIONS } from '@angular/material/dialog';
+import { MAT_DIALOG_DEFAULT_OPTIONS, MatDialogConfig } from '@angular/material/dialog';
 import { MatSelectModule } from '@angular/material/select';
 import { BrowserModule, Title } from '@angular/platform-browser';
 import { PreloadAllModules, RouterModule } from '@angular/router';
@@ -37,7 +37,7 @@ export const appConfig: ApplicationConfig = {
 		DatePipe,
 		{
 			provide: MAT_DIALOG_DEFAULT_OPTIONS,
-			useValue: { hasBackdrop: true, disableClose: true },
+			useValue: { ...new MatDialogConfig(), disableClose: true },
 		},
 	],
 };

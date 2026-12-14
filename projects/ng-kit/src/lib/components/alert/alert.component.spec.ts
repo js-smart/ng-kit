@@ -73,6 +73,13 @@ describe('AlertComponent', () => {
 		expect(closeButton).toBeNull();
 	});
 
+	it('should use the configured name for the close button', (): void => {
+		fixture.componentRef.setInput('closeLabel', 'Dismiss message');
+		fixture.detectChanges();
+
+		expect(fixture.debugElement.query(By.css('.btn-close')).attributes['aria-label']).toBe('Dismiss message');
+	});
+
 	it('should call closeAlert and emit closed output when close button is clicked', () => {
 		const closedSpy = vi.spyOn(component.closed, 'emit');
 		const closeButton = fixture.debugElement.query(By.css('.btn-close'));
@@ -99,9 +106,8 @@ describe('AlertComponent', () => {
 		});
 
 		it('should close automatically after timeout when dismissOnTimeout is true', () => {
-			// Create a fresh fixture inside fake timers scope to capture ngOnInit
 			const newFixture = TestBed.createComponent(AlertComponent);
-			newFixture.detectChanges(); // Trigger ngOnInit
+			newFixture.detectChanges();
 			expect(newFixture.componentInstance.open()).toBe(true);
 
 			vi.advanceTimersByTime(5000);
@@ -128,6 +134,44 @@ describe('AlertComponent', () => {
 
 			vi.advanceTimersByTime(1);
 			expect(newFixture.componentInstance.open()).toBe(false);
+		});
+
+		it('should give each opening the full timeout', (): void => {
+			const timedFixture: ComponentFixture<AlertComponent> = TestBed.createComponent(AlertComponent);
+			timedFixture.componentRef.setInput('isOpen', false);
+			timedFixture.detectChanges();
+			vi.advanceTimersByTime(5000);
+
+			timedFixture.componentRef.setInput('isOpen', true);
+			timedFixture.detectChanges();
+			vi.advanceTimersByTime(2000);
+			timedFixture.componentInstance.closeAlert();
+			timedFixture.detectChanges();
+
+			timedFixture.componentRef.setInput('isOpen', false);
+			timedFixture.detectChanges();
+			timedFixture.componentRef.setInput('isOpen', true);
+			timedFixture.detectChanges();
+			vi.advanceTimersByTime(4999);
+			expect(timedFixture.componentInstance.open()).toBe(true);
+			vi.advanceTimersByTime(1);
+			expect(timedFixture.componentInstance.open()).toBe(false);
+		});
+
+		it('should cancel a pending timer when auto-dismiss is disabled or the alert is destroyed', (): void => {
+			const timedFixture: ComponentFixture<AlertComponent> = TestBed.createComponent(AlertComponent);
+			const closeAlert: ReturnType<typeof vi.spyOn> = vi.spyOn(timedFixture.componentInstance, 'closeAlert');
+			timedFixture.detectChanges();
+			timedFixture.componentRef.setInput('dismissOnTimeout', false);
+			timedFixture.detectChanges();
+			vi.advanceTimersByTime(5000);
+			expect(closeAlert).not.toHaveBeenCalled();
+
+			timedFixture.componentRef.setInput('dismissOnTimeout', true);
+			timedFixture.detectChanges();
+			timedFixture.destroy();
+			vi.advanceTimersByTime(5000);
+			expect(closeAlert).not.toHaveBeenCalled();
 		});
 	});
 

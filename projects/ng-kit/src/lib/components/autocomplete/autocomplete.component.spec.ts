@@ -1,6 +1,7 @@
-import { Component, signal } from '@angular/core';
+import { Component, type DebugElement, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
 import { MatFormField } from '@angular/material/form-field';
 import { CdkConnectedOverlay } from '@angular/cdk/overlay';
@@ -19,7 +20,7 @@ class HostComponent {
 	options = ['The Godfather', 'Pulp Fiction', 'Inception', 'Interstellar'];
 	value: string | null = null;
 	inputValue = '';
-	labelOf = (o: string) => o;
+	labelOf = (o: string): string => o;
 }
 
 describe('createFilterOptions', () => {
@@ -226,7 +227,7 @@ describe('AutocompleteComponent — controlled open', () => {
 	class OpenHost {
 		options = ['Alpha', 'Beta'];
 		readonly open = signal(false);
-		id = (o: string) => o;
+		id = (o: string): string => o;
 	}
 
 	it('opens the listbox when open is set to true from the host', async () => {
@@ -271,7 +272,7 @@ describe('AutocompleteComponent — selectOnFocus default (B1)', () => {
 		value = 'Alpha';
 		inputValue = 'Alpha';
 		freeSolo = false;
-		id = (o: string) => o;
+		id = (o: string): string => o;
 	}
 
 	it('selects input text on focus when not freeSolo (default)', async () => {
@@ -307,12 +308,12 @@ describe('AutocompleteComponent — forcePopupIcon (B3)', () => {
 	})
 	class Host {
 		o = ['A'];
-		id = (x: string) => x;
+		id = (x: string): string => x;
 		freeSolo = false;
 		force: boolean | 'auto' = 'auto';
 	}
 
-	function toggle(f: ComponentFixture<Host>) {
+	function toggle(f: ComponentFixture<Host>): DebugElement | null {
 		return f.debugElement.query(By.css('.ng-toggle'));
 	}
 
@@ -360,8 +361,8 @@ describe('AutocompleteComponent — getLimitTagsText', () => {
 	class Host {
 		o = ['A', 'B', 'C'];
 		v = ['A', 'B', 'C'];
-		id = (x: string) => x;
-		fmt = (n: number) => `and ${n} more`;
+		id = (x: string): string => x;
+		fmt = (n: number): string => `and ${n} more`;
 	}
 
 	it('uses the custom overflow text', async () => {
@@ -379,7 +380,7 @@ describe('AutocompleteComponent — fullWidth & appearance', () => {
 	})
 	class Host {
 		o = ['A'];
-		id = (x: string) => x;
+		id = (x: string): string => x;
 	}
 	it('reflects fullWidth on the host and appearance on the mat-form-field', async () => {
 		const f = TestBed.createComponent(Host);
@@ -400,7 +401,7 @@ describe('AutocompleteComponent — id override', () => {
 	})
 	class Host {
 		o = ['A'];
-		id2 = (x: string) => x;
+		id2 = (x: string): string => x;
 	}
 	it('derives element ids from the provided id', async () => {
 		const f = TestBed.createComponent(Host);
@@ -425,7 +426,7 @@ describe('AutocompleteComponent — icon slots', () => {
 	class Host {
 		o = ['A', 'B'];
 		v: string | null = 'A';
-		id = (x: string) => x;
+		id = (x: string): string => x;
 	}
 
 	it('renders custom popup and clear icons', async () => {
@@ -449,7 +450,7 @@ describe('AutocompleteComponent — paper slot', () => {
 	class Host {
 		o = ['A', 'B'];
 		readonly open = signal(true);
-		id = (x: string) => x;
+		id = (x: string): string => x;
 	}
 
 	it('renders the projected paper wrapping the listbox body, replacing the default .ng-popup', async () => {
@@ -469,7 +470,7 @@ describe('AutocompleteComponent — slotProps', () => {
 	})
 	class Host {
 		o = ['A'];
-		id = (x: string) => x;
+		id = (x: string): string => x;
 		sp = signal<NgAutocompleteSlotProps>({
 			input: { class: 'ng-input custom-input', 'aria-label': 'Slot label', 'data-testid': 'ac-input' },
 		});
@@ -509,7 +510,7 @@ describe('AutocompleteComponent — window blur reopen guard (B10)', () => {
 	})
 	class Host {
 		o = ['A', 'B'];
-		id = (x: string) => x;
+		id = (x: string): string => x;
 	}
 
 	it('does not reopen on the focus that follows a real window blur event', async () => {
@@ -553,7 +554,7 @@ describe('AutocompleteComponent — blurOnSelect wiring (B9)', () => {
 	class Host {
 		o = ['A', 'B'];
 		v: string | null = null;
-		id = (x: string) => x;
+		id = (x: string): string => x;
 	}
 
 	it('blurs the input after a click-select when blurOnSelect is true', async () => {
@@ -580,21 +581,58 @@ describe('AutocompleteComponent — blurOnSelect wiring (B9)', () => {
 describe('AutocompleteComponent — single-select chip (B6)', () => {
 	@Component({
 		imports: [AutocompleteComponent, NgValueDef],
-		template: ` <autocomplete [options]="o" [(value)]="v" [getOptionLabel]="id">
-			<span *ngValue="let item; label as label" class="single-chip">{{ label }}</span>
+		template: ` <autocomplete [options]="o" [(value)]="v" [freeSolo]="freeSolo()" [(inputValue)]="query" [getOptionLabel]="id">
+			<button type="button" *ngValue="let item; label as label; remove as remove" class="single-chip" (click)="remove()">
+				{{ label }}
+			</button>
 		</autocomplete>`,
 	})
 	class Host {
-		o = ['A', 'B'];
-		v: string | null = 'A';
-		id = (x: string) => x;
+		o: string[] = ['A', 'B'];
+		readonly freeSolo = signal<boolean>(false);
+		readonly query = signal<string>('');
+		readonly v = signal<string | null>('A');
+		id = (x: string): string => x;
 	}
+
+	it('clears free text when the parent sets a single chip after blur', async () => {
+		const fixture: ComponentFixture<Host> = TestBed.createComponent(Host);
+		const host: Host = fixture.componentInstance;
+		host.v.set(null);
+		host.freeSolo.set(true);
+		fixture.detectChanges();
+		const input: HTMLInputElement = fixture.debugElement.query(By.css('input.ng-input')).nativeElement;
+		input.focus();
+		input.value = 'ab';
+		input.dispatchEvent(new Event('input'));
+		input.blur();
+		fixture.detectChanges();
+		expect(host.query()).toBe('ab');
+
+		host.v.set('B');
+		fixture.detectChanges();
+		await fixture.whenStable();
+		expect(fixture.debugElement.query(By.css('.single-chip')).nativeElement.textContent.trim()).toBe('B');
+		expect(fixture.debugElement.query(By.css('input.ng-input')).nativeElement.value).toBe('');
+		expect(host.query()).toBe('');
+	});
 
 	it('renders a chip for the single value', async () => {
 		const f = TestBed.createComponent(Host);
 		await f.whenStable();
 		f.detectChanges();
 		expect(f.debugElement.query(By.css('.single-chip')).nativeElement.textContent.trim()).toBe('A');
+	});
+
+	it('returns to a text field with a null model after projected chip removal', async () => {
+		const f = TestBed.createComponent(Host);
+		await f.whenStable();
+		f.detectChanges();
+		f.debugElement.query(By.css('.single-chip')).nativeElement.click();
+		f.detectChanges();
+		await f.whenStable();
+		expect(f.componentInstance.v()).toBeNull();
+		expect(f.debugElement.query(By.css('input[matInput]')).nativeElement.value).toBe('');
 	});
 
 	it('Backspace on empty input clears the single value', async () => {
@@ -610,7 +648,7 @@ describe('AutocompleteComponent — single-select chip (B6)', () => {
 		input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Backspace', bubbles: true }));
 		f.detectChanges();
 		await f.whenStable();
-		expect(f.componentInstance.v).toBeNull();
+		expect(f.componentInstance.v()).toBeNull();
 	});
 });
 
@@ -687,6 +725,19 @@ describe('AutocompleteComponent — virtual listbox dimensions', () => {
 		o = ['A', 'B', 'C', 'D', 'E'];
 		id = (x: string): string => x;
 	}
+
+	it('scrolls to a highlighted row inside the CDK buffer but below the visible area', async () => {
+		const f = TestBed.createComponent(Host);
+		f.detectChanges();
+		const input = f.debugElement.query(By.css('input.ng-input')).nativeElement as HTMLInputElement;
+		for (let i = 0; i < 4; i++) {
+			input.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
+			f.detectChanges();
+			await f.whenStable();
+		}
+		const viewport = f.debugElement.query(By.css('.cdk-virtual-scroll-viewport')).nativeElement as HTMLElement;
+		expect(viewport.scrollTop).toBeGreaterThanOrEqual(48);
+	});
 
 	it('uses the item size for the viewport and rendered rows', async () => {
 		const f = TestBed.createComponent(Host);
@@ -801,5 +852,46 @@ describe('AutocompleteComponent — helperText & error state', () => {
 			'Pick at least one film',
 		);
 		expect(f.debugElement.query(By.css('.mat-mdc-form-field-infix mat-error'))).toBeNull();
+	});
+});
+
+describe('AutocompleteComponent reactive forms', () => {
+	interface City {
+		id: number;
+		label: string;
+	}
+
+	@Component({
+		imports: [AutocompleteComponent, ReactiveFormsModule],
+		template: `<autocomplete [formControl]="city" [options]="cities" [autoSelect]="true" [freeSolo]="true" [disablePortal]="true" />`,
+	})
+	class CityForm {
+		readonly cities: City[] = [{ id: 1, label: 'Atlanta' }];
+		readonly city = new FormControl<City | string | null>(null);
+	}
+
+	it('keeps a selected object on blur and commits genuinely new text as a string', async () => {
+		const fixture = TestBed.createComponent(CityForm);
+		fixture.detectChanges();
+		const field: HTMLInputElement = fixture.nativeElement.querySelector('input');
+		const form: CityForm = fixture.componentInstance;
+		field.focus();
+		field.value = 'Atl';
+		field.dispatchEvent(new Event('input'));
+		fixture.detectChanges();
+		const option: HTMLElement = fixture.nativeElement.querySelector('[role="option"]');
+		option.click();
+		fixture.detectChanges();
+		field.blur();
+		await fixture.whenStable();
+		expect(form.city.value).toBe(form.cities[0]);
+		expect(form.city.touched).toBe(true);
+
+		field.focus();
+		field.value = 'Melbourne';
+		field.dispatchEvent(new Event('input'));
+		fixture.detectChanges();
+		field.blur();
+		expect(form.city.value).toBe('Melbourne');
 	});
 });

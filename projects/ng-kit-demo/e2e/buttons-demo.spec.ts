@@ -25,3 +25,16 @@ test('has progress states', async ({ page }) => {
 	await expect(page.getByText('Deleting...').first()).toBeVisible();
 	await expect(page.getByText('Saving...').first()).toBeVisible();
 });
+
+test('keeps Material focus and touch targets when adding button content', async ({ page }) => {
+	await page.goto('/buttons-demo');
+
+	for (const id of ['primary-button', 'edit-bs-button', 'edit-svg-icon-button']) {
+		const button = page.getByTestId(id);
+		await expect(button.locator('.mdc-button__label')).toBeAttached();
+		await expect(button.locator('.mat-focus-indicator')).toBeAttached();
+		await expect(button.locator('.mat-mdc-button-touch-target')).toBeAttached();
+	}
+
+	await expect(page.getByTestId('primary-button')).toHaveAccessibleName('Primary Button');
+});

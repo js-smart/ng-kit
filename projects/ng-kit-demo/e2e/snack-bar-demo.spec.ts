@@ -10,8 +10,9 @@ test('should show success snack bar and close it', async ({ page }) => {
 	await page.getByRole('button', { name: 'Show Success Snack Bar' }).click();
 	await page.waitForSelector('app-success-snack-bar', { state: 'visible' });
 	await expect(page.getByText('Update Success')).toBeVisible();
+	await expect(page.locator('mat-snack-bar-container .mat-mdc-snackbar-surface')).toHaveCSS('background-color', 'rgb(25, 135, 84)');
 
-	await page.locator('app-success-snack-bar .mdc-icon-button').click();
+	await page.getByRole('button', { name: 'Close', exact: true }).click();
 	await expect(page.getByText('Update Success')).toBeHidden();
 });
 
@@ -20,8 +21,9 @@ test('should show error snack bar and close it', async ({ page }) => {
 	await page.getByRole('button', { name: 'Show Error Snack Bar' }).click();
 	await page.waitForSelector('app-error-snack-bar', { state: 'visible' });
 	await expect(page.getByText('Failed to update the record')).toBeVisible();
+	await expect(page.locator('mat-snack-bar-container .mat-mdc-snackbar-surface')).toHaveCSS('background-color', 'rgb(220, 53, 69)');
 
-	await page.locator('app-error-snack-bar .mdc-icon-button').click();
+	await page.getByRole('button', { name: 'Close', exact: true }).click();
 	await expect(page.getByText('Failed to update the record')).toBeHidden();
 });
 

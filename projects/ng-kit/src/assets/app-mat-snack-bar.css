@@ -1,89 +1,48 @@
-@import 'app-variables.css';
-
-/* Success Snack Bar Styles */
 .success-snackbar {
-	--mdc-snackbar-container-color: var(--success-color) !important;
-	--mat-mdc-snack-bar-button-color: var(--white-color) !important;
+	--ng-kit-snack-bar-background: var(--success-color, #198754);
+	--ng-kit-snack-bar-foreground: var(--white-color, #fff);
 }
 
-.success-snackbar .mdc-snackbar__surface {
-	background-color: var(--success-color) !important;
-	color: white !important;
-}
-
-.success-snackbar .mat-mdc-snack-bar-action {
-	color: var(--white-color) !important;
-}
-
-/* Error Snack Bar Styles */
 .error-snackbar {
-	--mdc-snackbar-container-color: var(--delete-color) !important;
-	--mat-mdc-snack-bar-button-color: var(--white-color) !important;
+	--ng-kit-snack-bar-background: var(--delete-color, #dc3545);
+	--ng-kit-snack-bar-foreground: var(--white-color, #fff);
 }
 
-.error-snackbar .mdc-snackbar__surface {
-	background-color: var(--delete-color) !important;
-	color: white !important;
-}
-
-.error-snackbar .mat-mdc-snack-bar-action {
-	color: var(--white-color) !important;
-}
-
-/* Light Success Snack Bar Styles */
 .light-success-snackbar {
-	--mdc-snackbar-container-color: #d4edda !important;
-	--mat-mdc-snack-bar-button-color: darkgreen !important;
+	--ng-kit-snack-bar-background: #d4edda;
+	--ng-kit-snack-bar-foreground: #155724;
 }
 
-.light-success-snackbar .mdc-snackbar__surface {
-	background-color: #d4edda !important;
-	color: #155724 !important;
-}
-
-.light-success-snackbar .mat-mdc-snack-bar-action {
-	color: darkgreen !important;
-}
-
-/* Light Error Snack Bar Styles */
 .light-error-snackbar {
-	--mdc-snackbar-container-color: #f8d7da !important;
-	--mat-mdc-snack-bar-button-color: darkred !important;
+	--ng-kit-snack-bar-background: #f8d7da;
+	--ng-kit-snack-bar-foreground: #721c24;
 }
 
-.light-error-snackbar .mdc-snackbar__surface {
-	background-color: #f8d7da !important;
-	color: #721c24 !important;
-	border: 1px solid #f5c6cb;
-}
-
-/* Additional Color Options */
 .info-snackbar {
-	--mdc-snackbar-container-color: #0dcaf0 !important;
-	--mat-mdc-snack-bar-button-color: white !important;
-}
-
-.info-snackbar .mdc-snackbar__surface {
-	background-color: #0dcaf0 !important;
-	color: white !important;
+	--ng-kit-snack-bar-background: #0dcaf0;
+	--ng-kit-snack-bar-foreground: #05252b;
 }
 
 .warning-snackbar {
-	--mdc-snackbar-container-color: #ffc107 !important;
-	--mat-mdc-snack-bar-button-color: #000 !important;
-}
-
-.warning-snackbar .mdc-snackbar__surface {
-	background-color: #ffc107 !important;
-	color: #000 !important;
+	--ng-kit-snack-bar-background: #ffc107;
+	--ng-kit-snack-bar-foreground: #000;
 }
 
 .primary-snackbar {
-	--mdc-snackbar-container-color: var(--primary-color) !important;
-	--mat-mdc-snack-bar-button-color: white !important;
+	--ng-kit-snack-bar-background: var(--primary-color, #153d77);
+	--ng-kit-snack-bar-foreground: var(--white-color, #fff);
 }
 
-.primary-snackbar .mdc-snackbar__surface {
-	background-color: var(--primary-color) !important;
-	color: white !important;
+.mat-mdc-snack-bar-container:is(
+	.success-snackbar,
+	.error-snackbar,
+	.light-success-snackbar,
+	.light-error-snackbar,
+	.info-snackbar,
+	.warning-snackbar,
+	.primary-snackbar
+) {
+	--mat-snack-bar-container-color: var(--ng-kit-snack-bar-background);
+	--mat-snack-bar-supporting-text-color: var(--ng-kit-snack-bar-foreground);
+	--mat-snack-bar-button-color: var(--ng-kit-snack-bar-foreground);
 }

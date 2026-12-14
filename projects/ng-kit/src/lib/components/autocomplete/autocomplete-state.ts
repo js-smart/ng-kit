@@ -1,4 +1,5 @@
 import { computed, linkedSignal, signal, untracked, type Signal, type WritableSignal } from '@angular/core';
+import { DEFAULT_CONFIG } from './autocomplete.types';
 import type {
 	ChangeReason,
 	CloseReason,
@@ -10,6 +11,12 @@ import type {
 	RenderedOption,
 } from './autocomplete.types';
 import { defaultFilterOptions } from './create-filter-options';
+
+// WebKit can clear isComposing before the IME confirmation keydown.
+// In that case, the legacy keyCode 229 still identifies the IME event.
+function isCompositionKey(event: KeyboardEvent): boolean {
+	return event.isComposing || event.keyCode === 229;
+}
 
 export interface NgAutocompleteStateEvents<T> {
 	change?(value: T | readonly T[] | null, reason: ChangeReason, option?: T): void;
@@ -78,7 +85,16 @@ export class NgAutocompleteState<T> {
 	/** Set once a touch-highlighted option's list has scrolled underneath it. */
 	readonly touchScrolled = signal(false);
 
-	readonly cfg = computed(() => this.deps.config());
+	private readonly selectionKey: Signal<NgAutocompleteConfig<T>['getSelectionKey']> = computed(() => {
+		const config: NgAutocompleteConfig<T> = this.deps.config();
+		return config.isOptionEqualToValue === DEFAULT_CONFIG.isOptionEqualToValue ? config.getSelectionKey : undefined;
+	});
+
+	readonly cfg = computed<NgAutocompleteConfig<T>>(() => {
+		const config: NgAutocompleteConfig<T> = this.deps.config();
+		const key: NgAutocompleteConfig<T>['getSelectionKey'] = this.selectionKey();
+		return key ? { ...config, isOptionEqualToValue: (a: T, b: T): boolean => key(a) === key(b) } : config;
+	});
 
 	/** MUI `dirty` (useAutocomplete:1365-1366): freeSolo typed text OR a selected value. */
 	readonly dirty = computed(() => {
@@ -97,6 +113,15 @@ export class NgAutocompleteState<T> {
 			return [];
 		}
 		return Array.isArray(v) ? (v as readonly T[]) : [v as T];
+	});
+
+	// A Set preserves object identity. Custom comparators can match distinct objects.
+	private readonly selectedSet = computed<ReadonlySet<T | string | number> | null>(() => {
+		const key: NgAutocompleteConfig<T>['getSelectionKey'] = this.selectionKey();
+		if (key) {
+			return new Set(this.selectedValues().map(key));
+		}
+		return this.cfg().isOptionEqualToValue === DEFAULT_CONFIG.isOptionEqualToValue ? new Set(this.selectedValues()) : null;
 	});
 
 	readonly hasValue = computed(() => this.selectedValues().length > 0);
@@ -129,9 +154,7 @@ export class NgAutocompleteState<T> {
 	private readonly filtered = computed<readonly T[]>(() => {
 		const c = this.cfg();
 		const filter = c.filterOptions ?? (defaultFilterOptions as never);
-		const source = c.filterSelectedOptions
-			? this.deps.options().filter((o) => !this.selectedValues().some((v) => c.isOptionEqualToValue(o, v)))
-			: this.deps.options();
+		const source = c.filterSelectedOptions ? this.deps.options().filter((o) => !this.isSelected(o)) : this.deps.options();
 
 		return filter(source, {
 			inputValue: this.filterQuery(),
@@ -148,7 +171,7 @@ export class NgAutocompleteState<T> {
 			key: c.getOptionKey(option),
 			label: c.getOptionLabel(option),
 			disabled: c.getOptionDisabled(option),
-			selected: this.selectedValues().some((v) => c.isOptionEqualToValue(option, v)),
+			selected: this.isSelected(option),
 		}));
 	});
 
@@ -242,6 +265,8 @@ export class NgAutocompleteState<T> {
 		if (this.open() || c.disabled || c.readOnly) {
 			return;
 		}
+		this.isTouch.set(false);
+		this.touchScrolled.set(false);
 		this.open.set(true);
 		this.inputPristine.set(true);
 		// Point the highlight at the current value before anyone observes the open
@@ -271,6 +296,10 @@ export class NgAutocompleteState<T> {
 	readonly highlightReason = signal<HighlightChangeReason | null>(null);
 
 	setHighlight(index: number, reason: HighlightChangeReason | null): void {
+		if (reason === 'keyboard' || reason === 'mouse') {
+			this.isTouch.set(false);
+			this.touchScrolled.set(false);
+		}
 		this.highlightedIndex.set(index);
 		this.highlightReason.set(reason);
 		// useAutocomplete:461 — only user interactions notify.
@@ -372,7 +401,7 @@ export class NgAutocompleteState<T> {
 		// kept, so reopening the panel does not jump back to the first chip.
 		if (c.multiple) {
 			const current = options[this.highlightedIndex()];
-			if (current && this.selectedValues().some((v) => c.isOptionEqualToValue(current.option, v))) {
+			if (current && this.isSelected(current.option)) {
 				return;
 			}
 		}
@@ -403,6 +432,13 @@ export class NgAutocompleteState<T> {
 
 	// ── value mutation ───────────────────────────────────────────────────────
 	isSelected(option: T): boolean {
+		const selected: ReadonlySet<T | string | number> | null = this.selectedSet();
+		if (selected) {
+			// Set considers NaN equal to itself, unlike the default === comparator.
+			const key: NgAutocompleteConfig<T>['getSelectionKey'] = this.selectionKey();
+			const identity: T | string | number = key ? key(option) : option;
+			return !Number.isNaN(identity) && selected.has(identity);
+		}
 		const c = this.cfg();
 		return this.selectedValues().some((v) => c.isOptionEqualToValue(option, v));
 	}
@@ -434,7 +470,7 @@ export class NgAutocompleteState<T> {
 			this.setInputValue('', 'selectOption');
 		} else {
 			this.commit(option, reason, option);
-			this.setInputValue(c.getOptionLabel(option), 'selectOption');
+			this.setInputValue(c.singleChip ? '' : c.getOptionLabel(option), 'selectOption');
 		}
 
 		if (!c.disableCloseOnSelect) {
@@ -459,7 +495,7 @@ export class NgAutocompleteState<T> {
 			return;
 		}
 		current.splice(index, 1);
-		this.commit(current, 'removeOption', removed);
+		this.commit(c.multiple ? current : null, 'removeOption', removed);
 		this.focusedItemIndex.set(-1);
 	}
 
@@ -509,7 +545,7 @@ export class NgAutocompleteState<T> {
 	/** Push the input text back in sync with the current selection. */
 	resetInputValue(reason: InputChangeReason = 'reset'): void {
 		const c = this.cfg();
-		if (c.multiple) {
+		if (c.multiple || c.singleChip) {
 			this.setInputValue('', reason);
 			return;
 		}
@@ -571,7 +607,7 @@ export class NgAutocompleteState<T> {
 	private createFreeSoloValue(reason: ChangeReason = 'createOption'): void {
 		const c = this.cfg();
 		const text = this.deps.inputValue();
-		if (!text) {
+		if (!text || (!c.multiple && this.hasValue() && text === c.getOptionLabel(this.selectedValues()[0]))) {
 			return;
 		}
 		const created = text as unknown as T;
@@ -580,6 +616,9 @@ export class NgAutocompleteState<T> {
 			this.setInputValue('', 'selectOption');
 		} else {
 			this.commit(created, reason, created);
+			if (c.singleChip) {
+				this.setInputValue('', 'selectOption');
+			}
 		}
 	}
 
@@ -590,7 +629,7 @@ export class NgAutocompleteState<T> {
 	 */
 	handleKeyDown(event: KeyboardEvent): boolean {
 		const c = this.cfg();
-		if (c.disabled) {
+		if (c.disabled || isCompositionKey(event)) {
 			return false;
 		}
 
@@ -706,7 +745,7 @@ export class NgAutocompleteState<T> {
 				if (!c.multiple) {
 					// Single-select chip mode: empty input + a value -> clear it.
 					if (c.singleChip && this.deps.inputValue() === '' && this.hasValue()) {
-						this.commit(null, 'removeOption', this.selectedValues()[0]);
+						this.removeValueAt(0);
 						return true;
 					}
 					return false;

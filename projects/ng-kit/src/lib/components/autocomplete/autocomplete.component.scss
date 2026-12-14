@@ -230,3 +230,8 @@ $outline: var(--ng-border, var(--mat-sys-outline, rgba(0, 0, 0, 0.38)));
 		animation-duration: 2s;
 	}
 }
+
+// CDK measures the entire viewport as rows, including any list padding.
+cdk-virtual-scroll-viewport.ng-listbox {
+	padding: 0;
+}

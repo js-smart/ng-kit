@@ -102,12 +102,12 @@ export function injectMutation<TData, TError = Error, TVariables = void, TContex
 	// Return both the reactive result AND a mutate function
 	return {
 		result,
-		mutate: (variables, options) => {
+		mutate: (variables, options): void => {
 			void mutateAsync(variables, options).catch(() => {
 				// Errors are reflected through the mutation result signal.
 			});
 		},
 		mutateAsync,
-		reset: () => observer.reset(),
+		reset: (): void => observer.reset(),
 	};
 }

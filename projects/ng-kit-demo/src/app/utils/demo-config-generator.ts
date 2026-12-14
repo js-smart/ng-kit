@@ -47,7 +47,7 @@ export function getConfirmDialogDemoConfig(): DemoConfig {
 		componentTs: `import { Component, inject, signal } from '@angular/core';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
-import { ConfirmDialogComponent, PrimaryButtonDirective } from '@js-smart/ng-kit';
+import { ConfirmDialogComponent, type ConfirmDialogData, PrimaryButtonDirective } from '@js-smart/ng-kit';
 
 @Component({
 	selector: 'app-confirm-dialog-demo',
@@ -61,24 +61,21 @@ export class ConfirmDialogDemoComponent {
 	confirmStatus = signal('');
 
 	confirm(): void {
-		const ref = this.dialog.open(ConfirmDialogComponent, {
+		const ref = this.dialog.open<ConfirmDialogComponent, ConfirmDialogData, boolean>(ConfirmDialogComponent, {
+			disableClose: false,
 			data: {
 				title: 'Confirm',
 				message: 'Are you sure you want to do this?',
 			},
 		});
 
-		ref.afterClosed().subscribe((status: boolean) => {
-			if (status) {
-				this.confirmStatus.set('Confirmed');
-			} else {
-				this.confirmStatus.set('Canceled');
-			}
+		ref.afterClosed().subscribe((status: boolean | undefined): void => {
+			this.confirmStatus.set(status === true ? 'Confirmed' : 'Canceled');
 		});
 	}
 }`,
 		componentHtml: `<div class="m-5">
-	<button (click)="confirm()" (keydown)="confirm()" primaryButton mat-raised-button>Click to Confirm</button>
+	<button (click)="confirm()" primaryButton matButton="elevated" type="button">Click to Confirm</button>
 
 	<br />
 	<br />

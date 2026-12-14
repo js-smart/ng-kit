@@ -4,7 +4,7 @@
  * - projects/ng-kit-demo/src/styles.scss
  * - projects/ng-kit-demo/src/assets/app-variables.scss
  * - projects/ng-kit-demo/src/assets/app-buttons.scss
- * - projects/ng-kit-demo/src/assets/app-mat-snack-bar.scss
+ * - projects/ng-kit/src/assets/app-mat-snack-bar.css
  *
  * Plus a StackBlitz-only `.demo-shell` layout that centers demos.
  */
@@ -177,33 +177,15 @@ export const STACKBLITZ_APP_BUTTONS_SCSS = `@import 'app-variables.scss';
 }
 `;
 
-export const STACKBLITZ_APP_MAT_SNACK_BAR_SCSS = `/* Success Snack Bar Styles */
-.success-snackbar {
-	--mdc-snackbar-container-color: var(--success-color) !important;
-	--mat-mdc-snack-bar-button-color: var(--white-color) !important;
+export const STACKBLITZ_APP_MAT_SNACK_BAR_SCSS = `.mat-mdc-snack-bar-container.success-snackbar {
+	--mat-snack-bar-container-color: var(--success-color);
+	--mat-snack-bar-supporting-text-color: var(--white-color);
+	--mat-snack-bar-button-color: var(--white-color);
 }
 
-.success-snackbar .mdc-snackbar__surface {
-	background-color: var(--success-color) !important;
-	color: white !important;
-}
-
-.success-snackbar .mat-mdc-snack-bar-action {
-	color: var(--white-color) !important;
-}
-
-/* Error Snack Bar Styles */
-.error-snackbar {
-	--mdc-snackbar-container-color: var(--delete-color) !important;
-	--mat-mdc-snack-bar-button-color: var(--white-color) !important;
-}
-
-.error-snackbar .mdc-snackbar__surface {
-	background-color: var(--delete-color) !important;
-	color: white !important;
-}
-
-.error-snackbar .mat-mdc-snack-bar-action {
-	color: var(--white-color) !important;
+.mat-mdc-snack-bar-container.error-snackbar {
+	--mat-snack-bar-container-color: var(--delete-color);
+	--mat-snack-bar-supporting-text-color: var(--white-color);
+	--mat-snack-bar-button-color: var(--white-color);
 }
 `;

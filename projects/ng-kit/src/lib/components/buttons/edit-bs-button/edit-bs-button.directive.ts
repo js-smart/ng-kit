@@ -1,22 +1,45 @@
-import { ComponentRef, Directive, DOCUMENT, ElementRef, inject, OnDestroy, OnInit, signal, ViewContainerRef } from '@angular/core';
+import {
+	afterNextRender,
+	ComponentRef,
+	Directive,
+	DOCUMENT,
+	ElementRef,
+	inject,
+	Injector,
+	OnDestroy,
+	OnInit,
+	signal,
+	ViewContainerRef,
+	WritableSignal,
+} from '@angular/core';
 import { mountEditSolidSvgIcon } from '../../../svg-icons/edit-solid-svg/append-edit-solid-svg-icon.util';
 import { EditSolidSvgComponent } from '../../../svg-icons/edit-solid-svg/edit-solid-svg.component';
 
 @Directive({
 	selector: '[editBsButton]',
+	host: { class: 'btn text-primary gap-1' },
 })
 export class EditBsButtonDirective implements OnInit, OnDestroy {
-	elementRef = inject(ElementRef);
+	elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
 	viewContainerRef = inject(ViewContainerRef);
 	document = inject(DOCUMENT);
 
-	protected originalText = signal('');
+	/** Initial label text, or the default label for an empty button. */
+	protected originalText: WritableSignal<string> = signal('');
+	private readonly injector: Injector = inject(Injector);
 	private iconComponentRef: ComponentRef<EditSolidSvgComponent> | null = null;
 
 	ngOnInit(): void {
-		this.elementRef.nativeElement.classList.add('btn', 'text-primary', 'gap-1');
-		this.originalText.set(this.elementRef.nativeElement.textContent?.trim() || 'Edit');
-		this.updateContent();
+		afterNextRender(
+			{
+				mixedReadWrite: () => {
+					const host: HTMLElement = this.elementRef.nativeElement;
+					this.originalText.set(host.textContent?.trim() || 'Edit');
+					this.updateContent();
+				},
+			},
+			{ injector: this.injector },
+		);
 	}
 
 	ngOnDestroy(): void {

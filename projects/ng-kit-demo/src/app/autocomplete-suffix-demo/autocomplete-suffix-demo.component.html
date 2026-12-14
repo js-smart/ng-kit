@@ -2,11 +2,11 @@
 	<div class="g-col-6">
 		<h1 style="display: flex; justify-content: center; align-items: center; margin-top: 50px">autocompleteSuffix (objects)</h1>
 		<p style="display: flex; justify-content: center; text-align: center; padding: 0 16px">
-			Single <code>autocompleteSuffix</code> directive on the <code>input</code> — no anchor needed.
+			Pass a <code>matSuffix</code> element for explicit placement, or use the bare directive for automatic placement.
 		</p>
 		<div style="display: flex; justify-content: center; align-items: center">
 			<form [formGroup]="objectForm">
-				<mat-form-field appearance="outline" subscriptSizing="dynamic" appearance="fill">
+				<mat-form-field appearance="fill" subscriptSizing="dynamic">
 					<mat-label>City</mat-label>
 					<input
 						matInput
@@ -16,7 +16,8 @@
 						formControlName="city"
 						[matAutocomplete]="cityAuto"
 						scrollSelectedOptionIntoView="true"
-						autocompleteSuffix />
+						[autocompleteSuffix]="cityActions" />
+					<span matSuffix #cityActions></span>
 					<mat-autocomplete #cityAuto="matAutocomplete" [displayWith]="displayWith">
 						@for (c of cities; track c.id) {
 							<mat-option [value]="c">{{ c.location }}</mat-option>

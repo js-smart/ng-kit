@@ -53,6 +53,12 @@ export const AUTOCOMPLETE_INPUTS: readonly AutocompleteInput[] = [
 			'Stable key for an option (trackBy). Uses reference identity for objects and value identity for primitives; override it for stable domain IDs.',
 	},
 	{
+		name: 'getSelectionKey',
+		type: '(option: T) => string | number',
+		default: 'undefined',
+		description: 'Index selections by stable ID across refreshed objects. A custom isOptionEqualToValue takes precedence.',
+	},
+	{
 		name: 'getOptionDisabled',
 		type: '(option: T) => boolean',
 		default: '() => false',

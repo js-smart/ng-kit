@@ -26,13 +26,13 @@ const confirmDialogConfig = getConfirmDialogDemoConfig();
 			<div docOverview>
 				<p>
 					Open <code>ConfirmDialogComponent</code> with Angular Material's <code>MatDialog</code> service, passing a <code>title</code> and
-					<code>message</code> through the <code>data</code> option. The dialog resolves to <code>true</code> when the user confirms and
-					<code>false</code> when they cancel, so you can branch on the value emitted by <code>afterClosed()</code>.
+					<code>message</code> through the <code>data</code> option. Treat the action as confirmed only when
+					<code>afterClosed()</code> emits <code>true</code>.
 				</p>
 				<ul>
 					<li>Uses Angular Material dialog for modal presentation.</li>
 					<li>Tree-shakable: only imported features are included in your bundle.</li>
-					<li>Customizable title and message via dialog data.</li>
+					<li>Customizable title, message, and button labels via dialog data.</li>
 					<li>Follows Angular Material and WCAG accessibility best practices, with semantic HTML and ARIA attributes.</li>
 				</ul>
 			</div>
@@ -58,13 +58,23 @@ const confirmDialogConfig = getConfirmDialogDemoConfig();
 							<td><code>string</code></td>
 							<td>Dialog message</td>
 						</tr>
+						<tr>
+							<td><code>cancelLabel</code></td>
+							<td><code>string</code> (optional)</td>
+							<td>Cancel button label. Defaults to No.</td>
+						</tr>
+						<tr>
+							<td><code>confirmLabel</code></td>
+							<td><code>string</code> (optional)</td>
+							<td>Confirmation button label. Defaults to Yes.</td>
+						</tr>
 					</tbody>
 				</table>
 
-				<h3>Outputs</h3>
+				<h3>Close result</h3>
 				<p>
-					Returns <code>true</code> if confirmed, <code>false</code> if cancelled, delivered through the dialog close result
-					(<code>afterClosed()</code>).
+					<code>afterClosed()</code> emits <code>true</code> for the confirmation button and <code>false</code> for the cancel button.
+					Pressing Escape or clicking the backdrop emits <code>undefined</code> when those dismissal methods are enabled.
 				</p>
 
 				<p class="api-note">

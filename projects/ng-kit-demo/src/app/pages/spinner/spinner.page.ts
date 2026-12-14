@@ -11,7 +11,12 @@ import { SpinnerComponent } from '@js-smart/ng-kit';
 	selector: 'app-spinner-demo',
 	imports: [SpinnerComponent],
 	template: \`
-		<spinner [bootstrapSpinner]="false" [diameter]="40" color="accent" [strokeWidth]="4" />
+			<spinner
+				[bootstrapSpinner]="false"
+				[diameter]="40"
+				[strokeWidth]="4"
+				label="Loading results"
+				style="--mat-progress-spinner-active-indicator-color: var(--mat-sys-tertiary, rebeccapurple)" />
 	\`,
 })
 export class SpinnerDemoComponent {}`;
@@ -64,7 +69,7 @@ const materialConfig = buildDemoConfig({
 						Import <code>SpinnerComponent</code> and drop the <code>&lt;spinner&gt;</code> element into any standalone component. By default
 						<code>bootstrapSpinner</code> is <code>true</code>, which renders a Bootstrap spinner (requires Bootstrap CSS). Set
 						<code>bootstrapSpinner</code> to <code>false</code> to render the Angular Material <code>mat-spinner</code> instead, then tune
-						it with <code>diameter</code>, <code>color</code>, and <code>strokeWidth</code>.
+						it with <code>diameter</code> and <code>strokeWidth</code>. Set <code>label</code> to describe the active operation.
 					</p>
 					<ul>
 						<li>Tree-shakable: only the imported features are included in your bundle.</li>
@@ -88,11 +93,16 @@ const materialConfig = buildDemoConfig({
 				<demo-card
 					title="Custom size, color &amp; stroke"
 					anchorId="custom-size-color-stroke"
-					description="Tune the Material spinner with a smaller diameter, an accent color, and a thinner stroke."
-					[props]="['bootstrapSpinner', 'diameter', 'color', 'strokeWidth']"
+					description="Tune the Material spinner with a smaller diameter, the Material 3 tertiary color, and a thinner stroke."
+					[props]="['bootstrapSpinner', 'diameter', 'strokeWidth', 'label']"
 					[code]="materialCode"
 					[stackblitz]="materialConfig">
-					<spinner [bootstrapSpinner]="false" [diameter]="40" color="accent" [strokeWidth]="4" />
+					<spinner
+						[bootstrapSpinner]="false"
+						[diameter]="40"
+						[strokeWidth]="4"
+						label="Loading results"
+						style="--mat-progress-spinner-active-indicator-color: var(--mat-sys-tertiary, rebeccapurple)" />
 				</demo-card>
 			</div>
 
@@ -127,13 +137,19 @@ const materialConfig = buildDemoConfig({
 							<td><code>color</code></td>
 							<td><code>ThemePalette</code></td>
 							<td><code>'primary'</code></td>
-							<td>Color of the Material spinner (<code>'primary'</code>, <code>'accent'</code>, <code>'warn'</code>)</td>
+							<td>Material 2 palette (<code>'primary'</code>, <code>'accent'</code>, <code>'warn'</code>)</td>
 						</tr>
 						<tr>
 							<td><code>strokeWidth</code></td>
 							<td><code>number</code></td>
 							<td><code>5</code></td>
 							<td>Stroke width of the Material spinner</td>
+						</tr>
+						<tr>
+							<td><code>label</code></td>
+							<td><code>string</code></td>
+							<td><code>'Loading…'</code></td>
+							<td>Loading message for assistive technology, in either variant</td>
 						</tr>
 					</tbody>
 				</table>

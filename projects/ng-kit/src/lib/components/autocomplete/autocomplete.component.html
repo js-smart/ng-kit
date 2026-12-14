@@ -7,13 +7,13 @@
   origin until the Material form field is available.
 -->
 <div #origin="cdkOverlayOrigin" (mousedown)="onFieldMouseDown($event)" cdkOverlayOrigin class="ng-field-origin">
-	@if (!multiple() && !showSingleChip()) {
-		<!-- Single-select: a plain input as the form-field control. -->
-		<mat-form-field [appearance]="appearance()" class="ng-field">
-			@if (label(); as text) {
-				<mat-label>{{ text }}</mat-label>
-			}
+	<mat-form-field [appearance]="appearance()" class="ng-field">
+		@if (label(); as text) {
+			<mat-label>{{ text }}</mat-label>
+		}
 
+		@if (!multiple() && !showSingleChip()) {
+			<!-- Single-select: a plain input as the form-field control. -->
 			<input
 				#inputEl
 				(blur)="onBlur()"
@@ -21,7 +21,7 @@
 				(input)="onInput($event)"
 				(keydown)="onKeyDown($event)"
 				[attr.aria-activedescendant]="activeDescendant()"
-				[attr.aria-autocomplete]="freeSolo() ? 'both' : 'list'"
+				[attr.aria-autocomplete]="autoComplete() ? 'both' : 'list'"
 				[attr.aria-controls]="state.open() ? listboxId : null"
 				[attr.aria-expanded]="state.open()"
 				[attr.aria-label]="ariaLabel()"
@@ -37,60 +37,8 @@
 				role="combobox"
 				spellcheck="false"
 				type="text" />
-
-			@if (loading()) {
-				<span aria-hidden="true" class="ng-spinner" matSuffix></span>
-			}
-			<!-- Always rendered (kept in the suffix slot) and only hidden when not
-           applicable, so the input doesn't resize/reflow as the clear button
-           appears and disappears. -->
-			<button
-				(click)="state.clear(); focusInput()"
-				[attr.aria-hidden]="!state.clearVisible() || null"
-				[attr.aria-label]="clearText()"
-				[attr.title]="clearText()"
-				[class.ng-hidden]="!state.clearVisible()"
-				class="ng-clear"
-				mat-icon-button
-				matSuffix
-				tabindex="-1"
-				type="button">
-				<ng-container [ngTemplateOutlet]="clearIconTpl()?.template ?? defaultClearIcon" />
-			</button>
-			@if (hasPopupIcon()) {
-				<button
-					(click)="state.togglePopup(); focusInput()"
-					[attr.aria-label]="state.open() ? closeText() : openText()"
-					[attr.title]="state.open() ? closeText() : openText()"
-					[class.ng-open]="state.open()"
-					[disabled]="disabled() || readOnly()"
-					class="ng-toggle"
-					mat-icon-button
-					matSuffix
-					tabindex="-1"
-					type="button">
-					<ng-container [ngTemplateOutlet]="popupIconTpl()?.template ?? defaultPopupIcon" />
-				</button>
-			}
-
-			<!-- Declared inline in each form field, one flat block per element: projection
-			     into mat-form-field's subscript slots only sees the root element of a
-			     control-flow block, so nesting (or a shared template outlet) would land
-			     the text in the input area instead. -->
-			@if (invalid() && helperText()) {
-				<mat-error>{{ helperText() }}</mat-error>
-			}
-			@if (!invalid() && helperText()) {
-				<mat-hint>{{ helperText() }}</mat-hint>
-			}
-		</mat-form-field>
-	} @else {
-		<!-- Multiple (chips) or single-chip: a mat-chip-grid as the control. -->
-		<mat-form-field [appearance]="appearance()" class="ng-field">
-			@if (label(); as text) {
-				<mat-label>{{ text }}</mat-label>
-			}
-
+		} @else {
+			<!-- Multiple (chips) or single-chip: a mat-chip-grid as the control. -->
 			<mat-chip-grid #chipGrid [disabled]="disabled()" [required]="required()">
 				@for (item of visibleValues(); track item.key) {
 					<mat-chip-row
@@ -123,7 +71,7 @@
 					(input)="onInput($event)"
 					(keydown)="onKeyDown($event)"
 					[attr.aria-activedescendant]="activeDescendant()"
-					[attr.aria-autocomplete]="freeSolo() ? 'both' : 'list'"
+					[attr.aria-autocomplete]="autoComplete() ? 'both' : 'list'"
 					[attr.aria-controls]="state.open() ? listboxId : null"
 					[attr.aria-expanded]="state.open()"
 					[attr.aria-label]="ariaLabel()"
@@ -133,61 +81,60 @@
 					[placeholder]="placeholder() ?? ''"
 					[readOnly]="readOnly()"
 					[style.--ng-chip-input-min]="chipInputMinWidth()"
-					[value]="showSingleChip() ? '' : inputValue()"
+					[value]="inputValue()"
 					autocomplete="new-password"
 					class="ng-input"
 					role="combobox"
 					spellcheck="false"
 					type="text" />
 			</mat-chip-grid>
-
-			@if (loading()) {
-				<span aria-hidden="true" class="ng-spinner" matSuffix></span>
-			}
-			<!-- Always rendered (kept in the suffix slot) and only hidden when not
+		}
+		@if (loading()) {
+			<span aria-hidden="true" class="ng-spinner" matSuffix></span>
+		}
+		<!-- Always rendered (kept in the suffix slot) and only hidden when not
            applicable, so the input doesn't resize/reflow as the clear button
            appears and disappears. -->
+		<button
+			(click)="state.clear(); focusInput()"
+			[attr.aria-hidden]="!state.clearVisible() || null"
+			[attr.aria-label]="clearText()"
+			[attr.title]="clearText()"
+			[class.ng-hidden]="!state.clearVisible()"
+			class="ng-clear"
+			mat-icon-button
+			matSuffix
+			tabindex="-1"
+			type="button">
+			<ng-container [ngTemplateOutlet]="clearIconTpl()?.template ?? defaultClearIcon" />
+		</button>
+		@if (hasPopupIcon()) {
 			<button
-				(click)="state.clear(); focusInput()"
-				[attr.aria-hidden]="!state.clearVisible() || null"
-				[attr.aria-label]="clearText()"
-				[attr.title]="clearText()"
-				[class.ng-hidden]="!state.clearVisible()"
-				class="ng-clear"
+				(click)="state.togglePopup(); focusInput()"
+				[attr.aria-label]="state.open() ? closeText() : openText()"
+				[attr.title]="state.open() ? closeText() : openText()"
+				[class.ng-open]="state.open()"
+				[disabled]="disabled() || readOnly()"
+				class="ng-toggle"
 				mat-icon-button
 				matSuffix
 				tabindex="-1"
 				type="button">
-				<ng-container [ngTemplateOutlet]="clearIconTpl()?.template ?? defaultClearIcon" />
+				<ng-container [ngTemplateOutlet]="popupIconTpl()?.template ?? defaultPopupIcon" />
 			</button>
-			@if (hasPopupIcon()) {
-				<button
-					(click)="state.togglePopup(); focusInput()"
-					[attr.aria-label]="state.open() ? closeText() : openText()"
-					[attr.title]="state.open() ? closeText() : openText()"
-					[class.ng-open]="state.open()"
-					[disabled]="disabled() || readOnly()"
-					class="ng-toggle"
-					mat-icon-button
-					matSuffix
-					tabindex="-1"
-					type="button">
-					<ng-container [ngTemplateOutlet]="popupIconTpl()?.template ?? defaultPopupIcon" />
-				</button>
-			}
+		}
 
-			<!-- Declared inline in each form field, one flat block per element: projection
+		<!-- Declared inline in each form field, one flat block per element: projection
 			     into mat-form-field's subscript slots only sees the root element of a
 			     control-flow block, so nesting (or a shared template outlet) would land
 			     the text in the input area instead. -->
-			@if (invalid() && helperText()) {
-				<mat-error>{{ helperText() }}</mat-error>
-			}
-			@if (!invalid() && helperText()) {
-				<mat-hint>{{ helperText() }}</mat-hint>
-			}
-		</mat-form-field>
-	}
+		@if (invalid() && helperText()) {
+			<mat-error>{{ helperText() }}</mat-error>
+		}
+		@if (!invalid() && helperText()) {
+			<mat-hint>{{ helperText() }}</mat-hint>
+		}
+	</mat-form-field>
 </div>
 
 <!-- Listbox, rendered either inline (disablePortal) or in an overlay. -->

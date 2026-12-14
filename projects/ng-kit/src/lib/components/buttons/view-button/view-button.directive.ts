@@ -7,8 +7,4 @@ import { BaseButtonDirective } from '../base-button/base-button.directive';
 export class ViewButtonDirective extends BaseButtonDirective {
 	override icon = input<string>('visibility');
 	override loadingLabel = input<string>('Loading...');
-
-	constructor() {
-		super();
-	}
 }

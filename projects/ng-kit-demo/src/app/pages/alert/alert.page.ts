@@ -128,6 +128,12 @@ const alertTypesConfig = getAlertDemoConfig();
 							<td>Show an inline "Close" button</td>
 						</tr>
 						<tr>
+							<td><code>closeLabel</code></td>
+							<td><code>string</code></td>
+							<td><code>'Close'</code></td>
+							<td>Accessible name of the close button</td>
+						</tr>
+						<tr>
 							<td><code>dismissOnTimeout</code></td>
 							<td><code>boolean</code></td>
 							<td><code>true</code></td>
@@ -137,7 +143,7 @@ const alertTypesConfig = getAlertDemoConfig();
 							<td><code>dismissTimeout</code></td>
 							<td><code>number</code></td>
 							<td><code>5000</code></td>
-							<td>Timeout in ms before auto-dismiss</td>
+							<td>Time in milliseconds from opening until auto-dismiss</td>
 						</tr>
 						<tr>
 							<td><code>class</code></td>

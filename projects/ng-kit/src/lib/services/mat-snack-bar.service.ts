@@ -1,6 +1,12 @@
-import { inject, Injectable } from '@angular/core';
-import { MatSnackBar, MatSnackBarHorizontalPosition, MatSnackBarVerticalPosition } from '@angular/material/snack-bar';
+import { inject, Injectable, type Type } from '@angular/core';
+import {
+	MatSnackBar,
+	type MatSnackBarConfig,
+	type MatSnackBarHorizontalPosition,
+	type MatSnackBarVerticalPosition,
+} from '@angular/material/snack-bar';
 import { ErrorSnackBarComponent } from '../components/snack-bar/error-snack-bar/error-snack-bar.component';
+import type { SnackBarContentData } from '../components/snack-bar/snack-bar-content.component';
 import { SuccessSnackBarComponent } from '../components/snack-bar/success-snack-bar/success-snack-bar.component';
 
 @Injectable({
@@ -33,13 +39,7 @@ export class MatSnackBarService {
 	 * @since 2.2.3
 	 */
 	success(message: string, options?: MatSnackBarOptions): void {
-		this.snackBar.openFromComponent(SuccessSnackBarComponent, {
-			data: { message },
-			duration: options?.duration ?? this.duration,
-			panelClass: options?.panelClass ?? 'success-snackbar',
-			horizontalPosition: options?.horizontalPosition ?? this.horizontalPosition,
-			verticalPosition: options?.verticalPosition ?? this.verticalPosition,
-		});
+		this.openThemed(SuccessSnackBarComponent, message, 'success-snackbar', options);
 	}
 
 	/**
@@ -52,29 +52,38 @@ export class MatSnackBarService {
 	 * @since 2.2.3
 	 */
 	error(message: string, options?: MatSnackBarOptions): void {
-		this.snackBar.openFromComponent(ErrorSnackBarComponent, {
-			data: { message },
-			duration: options?.duration ?? this.duration,
-			panelClass: options?.panelClass ?? 'error-snackbar',
-			horizontalPosition: options?.horizontalPosition ?? this.horizontalPosition,
-			verticalPosition: options?.verticalPosition ?? this.verticalPosition,
-		});
+		this.openThemed(ErrorSnackBarComponent, message, 'error-snackbar', options);
 	}
 
 	/**
 	 * Opens Generic Snack Bar
 	 *
 	 * @param message Message to display on Snack Bar
+	 * @param options Options of the Snack Bar
 	 *
 	 * @author Pavan Kumar Jadda
 	 * @since 2.2.3
 	 */
-	open(message: string): void {
-		this.snackBar.open(message, 'Close', {
-			duration: this.duration,
-			horizontalPosition: this.horizontalPosition,
-			verticalPosition: this.verticalPosition,
-		});
+	open(message: string, options?: MatSnackBarOptions): void {
+		this.snackBar.open(message, options?.closeLabel ?? 'Close', this.getConfig(options));
+	}
+
+	private openThemed(component: Type<unknown>, message: string, panelClass: string, options?: MatSnackBarOptions): void {
+		const config: MatSnackBarConfig<SnackBarContentData> = {
+			...this.getConfig(options, panelClass),
+			data: { message, closeLabel: options?.closeLabel ?? 'Close' },
+		};
+		this.snackBar.openFromComponent(component, config);
+	}
+
+	private getConfig(options?: MatSnackBarOptions, defaultPanelClass?: string): MatSnackBarConfig<SnackBarContentData> {
+		const panelClass: string | string[] | undefined = options?.panelClass ?? defaultPanelClass;
+		return {
+			duration: options?.duration ?? this.duration,
+			horizontalPosition: options?.horizontalPosition ?? this.horizontalPosition,
+			verticalPosition: options?.verticalPosition ?? this.verticalPosition,
+			...(panelClass === undefined ? {} : { panelClass }),
+		};
 	}
 }
 
@@ -95,8 +104,14 @@ export class MatSnackBarService {
  * @since 2.7.19
  */
 export interface MatSnackBarOptions {
+	/** Duration in milliseconds. Use zero to keep the snack bar open until dismissed. */
 	duration?: number;
+	/** Horizontal position of the overlay. */
 	horizontalPosition?: MatSnackBarHorizontalPosition;
+	/** Vertical position of the overlay. */
 	verticalPosition?: MatSnackBarVerticalPosition;
+	/** Overrides the default panel class with one or more CSS classes. */
 	panelClass?: string | string[];
+	/** Accessible name of the close action. Defaults to Close. */
+	closeLabel?: string;
 }
