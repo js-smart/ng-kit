@@ -65,6 +65,8 @@ export interface NgAutocompleteConfig<T> {
 	// identity & labels
 	getOptionLabel: (option: T) => string;
 	getOptionKey: (option: T) => string | number;
+	/** Stable key for selection across refreshed objects. A custom equality comparator takes precedence. */
+	getSelectionKey?: (option: T) => string | number;
 	getOptionDisabled: (option: T) => boolean;
 	isOptionEqualToValue: (option: T, value: T) => boolean;
 	groupBy: ((option: T) => string) | null;

@@ -50,4 +50,28 @@ describe('MatSnackBarService', () => {
 		const [, , config] = snackBar.open.mock.calls[0];
 		expect(config?.duration).toBe(5000);
 	});
+
+	it('should pass the themed snack bar options to Material', (): void => {
+		service.success('Saved', {
+			duration: 0,
+			horizontalPosition: 'center',
+			verticalPosition: 'bottom',
+			panelClass: ['light-success-snackbar', 'custom'],
+			closeLabel: 'Dismiss status',
+		});
+
+		expect(snackBar.openFromComponent).toHaveBeenCalledWith(SuccessSnackBarComponent, {
+			data: { message: 'Saved', closeLabel: 'Dismiss status' },
+			duration: 0,
+			horizontalPosition: 'center',
+			verticalPosition: 'bottom',
+			panelClass: ['light-success-snackbar', 'custom'],
+		});
+	});
+
+	it('should accept a custom close label and panel class for a generic snack bar', (): void => {
+		service.open('Hello', { closeLabel: 'Dismiss message', panelClass: 'info-snackbar' });
+
+		expect(snackBar.open).toHaveBeenCalledWith('Hello', 'Dismiss message', expect.objectContaining({ panelClass: 'info-snackbar' }));
+	});
 });

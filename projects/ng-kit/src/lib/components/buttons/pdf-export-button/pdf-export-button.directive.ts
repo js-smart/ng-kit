@@ -3,20 +3,6 @@ import { BaseButtonDirective } from '../base-button/base-button.directive';
 
 @Directive({
 	selector: '[pdfExportButton]',
+	host: { style: 'margin-left: 20px; width: 100px; color: white; background-color: #a3071b; border-radius: 24px;' },
 })
-export class PdfExportButtonDirective extends BaseButtonDirective {
-	constructor() {
-		super();
-		const styles = [
-			{ property: 'margin-left', value: '20px' },
-			{ property: 'width', value: '100px' },
-			{ property: 'color', value: 'white' },
-			{ property: 'background-color', value: '#a3071b' },
-			{ property: 'border-radius', value: '24px' },
-		];
-
-		styles.forEach((style) => {
-			this.elementRef.nativeElement.style[style.property] = style.value;
-		});
-	}
-}
+export class PdfExportButtonDirective extends BaseButtonDirective {}

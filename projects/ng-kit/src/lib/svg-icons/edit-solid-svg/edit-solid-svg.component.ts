@@ -1,10 +1,10 @@
 import { ChangeDetectionStrategy, Component, inject, input } from '@angular/core';
-import { MatIconModule } from '@angular/material/icon';
+import { MatIcon } from '@angular/material/icon';
 import { EDIT_SOLID_SVG_ICON_NAME, EditSolidSvgIconRegistry } from './edit-solid-svg-icon.registry';
 
 @Component({
 	selector: 'edit-solid-svg',
-	imports: [MatIconModule],
+	imports: [MatIcon],
 	template: ` <mat-icon [class]="iconClass()" [style.font-size]="size()" aria-hidden="true" [svgIcon]="svgIconName" /> `,
 	styles: [
 		`

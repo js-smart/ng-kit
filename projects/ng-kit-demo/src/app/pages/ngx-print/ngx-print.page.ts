@@ -53,7 +53,6 @@ const USERS: User[] = [
 				printSectionId="print-section"
 				[isMatTable]="true"
 				[matTableDataSource]="dataSource"
-				[paginator]="paginator"
 				paginatorId="mat-paginator"
 				[hideMatTablePaginator]="true"
 				[useExistingCss]="true"
@@ -147,8 +146,8 @@ const basicPrintConfig = buildDemoConfig({ title: 'Basic print', componentName: 
 				<demo-card
 					title="Material table"
 					anchorId="material-table"
-					description="Print a paginated Material table: bind the data source and paginator, and optionally hide the paginator in the printout."
-					[props]="['printSectionId', 'isMatTable', 'matTableDataSource', 'paginator', 'hideMatTablePaginator']"
+					description="Print all rows by temporarily suspending pagination on the table data source."
+					[props]="['printSectionId', 'isMatTable', 'matTableDataSource', 'hideMatTablePaginator']"
 					[code]="matTableCode"
 					[stackblitz]="tablePrintConfig">
 					<ngx-print-demo />
@@ -215,13 +214,13 @@ const basicPrintConfig = buildDemoConfig({ title: 'Basic print', componentName: 
 							<td><code>paginator</code></td>
 							<td><code>MatPaginator</code></td>
 							<td>—</td>
-							<td>Instance of the Material Paginator (required for Material table support)</td>
+							<td>Deprecated. The directive restores the paginator attached to the data source.</td>
 						</tr>
 						<tr>
 							<td><code>paginatorId</code></td>
 							<td><code>string</code></td>
 							<td><code>''</code></td>
-							<td>HTML element ID of the Mat Paginator</td>
+							<td>ID of the paginator to omit from both current-page and all-row snapshots</td>
 						</tr>
 						<tr>
 							<td><code>inputFilterId</code></td>
@@ -239,7 +238,7 @@ const basicPrintConfig = buildDemoConfig({ title: 'Basic print', componentName: 
 							<td><code>hideMatTablePaginator</code></td>
 							<td><code>boolean</code></td>
 							<td><code>false</code></td>
-							<td>If <code>true</code>, hides the Mat-Table paginator during printing</td>
+							<td>If <code>true</code>, prints all rows and omits the paginator from the snapshot</td>
 						</tr>
 						<tr>
 							<td><code>previewOnly</code></td>
@@ -257,7 +256,7 @@ const basicPrintConfig = buildDemoConfig({ title: 'Basic print', componentName: 
 							<td><code>styleSheetFile</code></td>
 							<td><code>string</code></td>
 							<td><code>''</code></td>
-							<td>Comma-separated list of CSS file paths to include in the print document</td>
+							<td>Comma-separated trusted HTTP(S) or relative stylesheet URLs</td>
 						</tr>
 					</tbody>
 				</table>

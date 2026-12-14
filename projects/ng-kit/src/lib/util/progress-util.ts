@@ -23,12 +23,11 @@ export const initializeState = (): WritableSignal<ProgressState> => {
  * Initialize Loading or Update ProgressState
  *
  * @param progressState Object to initialize
- * @return ProgressState Updated State Object
  *
  * @author Pavan Kumar Jadda
  * @since 2.7.16
  */
-export const markLoading = (progressState: WritableSignal<ProgressState>) => {
+export const markLoading = (progressState: WritableSignal<ProgressState>): void => {
 	progressState.update((state) => {
 		return {
 			...state,
@@ -44,12 +43,11 @@ export const markLoading = (progressState: WritableSignal<ProgressState>) => {
 /**
  * Update state as isSuccess
  *
- * @return ProgressState Updated State Object
  *
  * @author Pavan Kumar Jadda
  * @since 2.7.16
  */
-export const markSuccess = (progressState: WritableSignal<ProgressState>, message?: string) => {
+export const markSuccess = (progressState: WritableSignal<ProgressState>, message?: string): void => {
 	progressState.update((state) => {
 		return {
 			...state,
@@ -65,12 +63,11 @@ export const markSuccess = (progressState: WritableSignal<ProgressState>, messag
 /**
  * Update state as failure or isError
  *
- * @return ProgressState Updated State Object
  *
  * @author Pavan Kumar Jadda
  * @since 2.7.16
  */
-export const markError = (progressState: WritableSignal<ProgressState>, message?: string) => {
+export const markError = (progressState: WritableSignal<ProgressState>, message?: string): void => {
 	progressState.update((state) => {
 		return {
 			...state,

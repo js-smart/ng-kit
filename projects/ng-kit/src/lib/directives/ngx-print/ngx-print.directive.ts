@@ -1,281 +1,341 @@
-import { Directive, DOCUMENT, HostListener, inject, Input } from '@angular/core';
+import {
+	afterNextRender,
+	booleanAttribute,
+	ChangeDetectorRef,
+	CSP_NONCE,
+	OnChanges,
+	SimpleChanges,
+	DestroyRef,
+	Directive,
+	DOCUMENT,
+	ErrorHandler,
+	inject,
+	Injector,
+	input,
+	numberAttribute,
+} from '@angular/core';
 import { MatPaginator } from '@angular/material/paginator';
 import { MatTableDataSource } from '@angular/material/table';
 import { PrintOptions } from './print-options';
 
-/**
- * Reusable Angular directory that prints given contents of HTML element
- *
- * @since 12.0.0
- * @author Pavan Kumar Jadda
- */
-@Directive({
-	selector: 'button[ngxPrint], button[print]',
-	standalone: true,
-})
-export class NgxPrintDirective<T = unknown> {
-	document = inject(DOCUMENT);
-	/**
-	 * ID of the HTML element those contents need to be printed
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	@Input() printSectionId: string | undefined;
-	/**
-	 * Title of the HTML element those contents need to be printed
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	@Input() printTitle: string | undefined;
-	/**
-	 * If `true`, uses CSS of HTMl element, otherwise no CSS applied
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	@Input() useExistingCss = false;
-	/**
-	 * A delay in milliseconds to force the print dialog to wait before opened. Default: 0
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	@Input() printDelay = 0;
-	/**
-	 * Instance of the Mat Table Data Source
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	@Input() matTableDataSource!: MatTableDataSource<T>;
-	/**
-	 * Instance of the Mat Paginator
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	@Input() paginator!: MatPaginator;
-	/**
-	 * ID of the Mat Paginator
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	@Input() paginatorId = '';
-	/**
-	 * HTML tag ID of the Mat-Table Input Filter
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	@Input() inputFilterId = '';
-	/**
-	 * If `true`, referenced table is Mat-Table
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	@Input() isMatTable = false;
-	/**
-	 * If `true` Mat-Table paginator will be hidden
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	@Input() hideMatTablePaginator = false;
-
-	public printStyleArray: string[] = [];
-	printOptions = new PrintOptions();
-
-	/**
-	 * List of Style sheet files
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	private styleSheetFileArray = '';
-
-	/**
-	 * Prevents the print dialog from opening on the window
-	 *
-	 * @memberof NgxPrintDirective
-	 */
-	@Input() set previewOnly(value: boolean) {
-		this.printOptions = { ...this.printOptions, previewOnly: value };
-	}
-
-	/**
-	 * List of CSS properties that needs to be applied while printing the document
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	@Input()
-	set printStyle({ values }: PrintStyleParams) {
-		for (const key in values) {
-			if (Object.prototype.hasOwnProperty.call(values, key)) {
-				this.printStyleArray.push((key + JSON.stringify(values[key])).replace(/['"]+/g, ''));
-			}
-		}
-		this.returnStyleValues();
-	}
-
-	/**
-	 * Sets given style sheet files to print document
-	 *
-	 * @param cssList Comma separated value of CSS file names
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	@Input()
-	set styleSheetFile(cssList: string) {
-		if (cssList.indexOf(',') !== -1) {
-			const cssFileArray = cssList.split(',');
-			for (const cssFileName of cssFileArray) {
-				this.styleSheetFileArray = this.styleSheetFileArray + NgxPrintDirective.linkTagFn(cssFileName);
-			}
-		} else {
-			this.styleSheetFileArray = NgxPrintDirective.linkTagFn(cssList);
-		}
-	}
-
-	/**
-	 * Build link HTMl tag based on given file name
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	private static linkTagFn(cssFileName: string): string {
-		return `<link rel="stylesheet" type="text/css" href="${cssFileName}">`;
-	}
-
-	/**
-	 * Gets HTML element by tag name
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	private static getElementTag(tag: keyof HTMLElementTagNameMap): string {
-		const html: string[] = [];
-		const elements = document.getElementsByTagName(tag);
-		// @ts-ignore
-		for (const element of elements) {
-			html.push(element.outerHTML);
-		}
-		return html.join('\r\n');
-	}
-
-	/**
-	 * Print the element upon clicking the button
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	@HostListener('click')
-	public print(): void {
-		//Hide paginator for Material table
-		if (this.isMatTable && this.hideMatTablePaginator && this.matTableDataSource) {
-			this.matTableDataSource.paginator = null;
-		}
-
-		setTimeout(() => {
-			if (this.isMatTable) {
-				this.hideMatPaginatorBeforePrinting();
-			}
-
-			// Do something after
-			let printContents;
-			let popupWin;
-			let styles = '';
-			let links = '';
-
-			if (this.useExistingCss) {
-				styles = NgxPrintDirective.getElementTag('style');
-				links = NgxPrintDirective.getElementTag('link');
-			}
-			if (this.printSectionId) {
-				printContents = this.document.getElementById(this.printSectionId)?.innerHTML;
-				popupWin = window.open('', '_blank', 'top=0,left=0,height=auto,width=auto');
-				popupWin?.document.open();
-				popupWin?.document.write(`
-      <html lang="en-us">
-        <head>
-          <title>${this.printTitle ? this.printTitle : ''}</title>
-          ${this.returnStyleValues()}
-          ${this.styleSheetFileArray}
-          ${styles}
-          ${links}
-        </head>
-        <body>
-          ${printContents}
-          <script defer>
-            function triggerPrint() {
-              window.removeEventListener('load', triggerPrint, false);
-              setTimeout(() => {
-                window.print();
-                setTimeout(function() { window.close(); }, 0);
-              }, ${this.printDelay});
-            }
-            window.addEventListener('load', triggerPrint, false);
-          </script>
-        </body>
-      </html>`);
-
-				popupWin?.document.close();
-
-				//Revert back the mat-paginator after printing
-				if (this.isMatTable) {
-					this.showMatPaginatorAfterPrinting();
-				}
-			}
-		}, 1000); //1 second timeout to hide paginator
-	}
-
-	/**
-	 * Hide Mat Paginator before Printing
-	 *
-	 * @since 12.0.1
-	 * @author Pavan Kumar Jadda
-	 */
-	private hideMatPaginatorBeforePrinting(): void {
-		// @ts-ignore
-		this.document.getElementById(this.paginatorId).style.display = 'none';
-		if (this.document.getElementById(this.inputFilterId) != null) {
-			// @ts-ignore
-			this.document.getElementById(this.inputFilterId).style.display = 'none';
-		}
-	}
-
-	/**
-	 * Show Mat Paginator after Printing
-	 *
-	 * @since 12.0.1
-	 * @author Pavan Kumar Jadda
-	 */
-	private showMatPaginatorAfterPrinting(): void {
-		this.matTableDataSource.paginator = this.paginator;
-		// @ts-ignore
-		this.document.getElementById(this.paginatorId).style.display = 'block';
-		if (this.document.getElementById(this.inputFilterId) != null) {
-			// @ts-ignore
-			this.document.getElementById(this.inputFilterId).style.display = 'block';
-		}
-	}
-
-	/**
-	 * @returns the string that create the stylesheet which will be injected later within <style></style> tag. Join/replace to transform an array objects to css-styled string
-	 *
-	 * @since 12.0.0
-	 * @author Pavan Kumar Jadda
-	 */
-	private returnStyleValues(): string {
-		return `<style> ${this.printStyleArray.join(' ').replace(/,/g, ';')} </style>`;
-	}
+/** Selector-to-declaration mapping for trusted application print styles. */
+export interface PrintStyleParams {
+	values: Record<string, Record<string, string>>;
 }
 
-interface PrintStyleParams {
-	values: Record<string, Record<string, string>>;
+/** Print or preview a snapshot of an element, optionally including every page of a Material table. */
+@Directive({
+	selector: 'button[ngxPrint], button[print]',
+	host: { '(click)': 'print()' },
+})
+export class NgxPrintDirective<T = unknown> implements OnChanges {
+	readonly document: Document = inject(DOCUMENT);
+	private readonly injector: Injector = inject(Injector);
+	private readonly destroyRef: DestroyRef = inject(DestroyRef);
+	private readonly cdr: ChangeDetectorRef = inject(ChangeDetectorRef);
+	private readonly errors: ErrorHandler = inject(ErrorHandler);
+	private readonly nonce: string | null = inject(CSP_NONCE, { optional: true });
+	private capturing = false;
+
+	/** ID of the section to copy. */
+	printSectionId?: string;
+	/** DOM ID of the section to include in the print window. */
+	readonly printSectionIdInput = input<string>(undefined, { alias: 'printSectionId' });
+	/** Plain text for the preview window title. */
+	printTitle?: string;
+	/** Plain-text title of the print window. */
+	readonly printTitleInput = input<string>(undefined, { alias: 'printTitle' });
+	/** Copy application styles and linked stylesheets. */
+	useExistingCss = false;
+	/** Copy enabled application styles and stylesheet links into the print window. */
+	readonly useExistingCssInput = input(false, { alias: 'useExistingCss', transform: booleanAttribute });
+	/** Extra delay in milliseconds after the page resources are ready. */
+	printDelay = 0;
+	/** Extra delay in milliseconds before invoking the print dialog. */
+	readonly printDelayInput = input(0, { alias: 'printDelay', transform: numberAttribute });
+	/** Table whose pagination is temporarily suspended when printing every row. */
+	matTableDataSource!: MatTableDataSource<T>;
+	/** Data source whose pagination is suspended for an all-row snapshot. */
+	readonly matTableDataSourceInput = input<MatTableDataSource<T>>(undefined, { alias: 'matTableDataSource' });
+	/** @deprecated The data source owns the active paginator. Omit this binding. */
+	paginator!: MatPaginator;
+	/** @deprecated Omit this binding. Attach the paginator to the Material table data source. */
+	readonly paginatorInput = input<MatPaginator>(undefined, { alias: 'paginator' });
+	/** ID of the paginator to exclude from the snapshot. */
+	paginatorId = '';
+	/** Exclude the paginator with this ID even when printing only the current page. */
+	readonly paginatorIdInput = input('', { alias: 'paginatorId' });
+	/** ID of the table filter to exclude from the snapshot. */
+	inputFilterId = '';
+	/** Omit the filter with this ID from Material table snapshots. */
+	readonly inputFilterIdInput = input('', { alias: 'inputFilterId' });
+	/** Enable Material table handling. */
+	isMatTable = false;
+	/** Enable Material table pagination and control exclusion. */
+	readonly isMatTableInput = input(false, { alias: 'isMatTable', transform: booleanAttribute });
+	/** Hide the paginator and render all rows. */
+	hideMatTablePaginator = false;
+	/** Print all rows and omit the paginator when Material table handling is enabled. */
+	readonly hideMatTablePaginatorInput = input(false, { alias: 'hideMatTablePaginator', transform: booleanAttribute });
+	/** Keep the preview open without invoking the system print dialog. */
+	set previewOnly(value: boolean) {
+		this.printOptions.previewOnly = value;
+	}
+	/** Leave the snapshot open without triggering the system print dialog. */
+	readonly previewOnlyInput = input(false, { alias: 'previewOnly', transform: booleanAttribute });
+	/** Additional trusted CSS rules for this snapshot. */
+	printStyle?: PrintStyleParams;
+	/** Trusted CSS rules keyed by selector for this snapshot. */
+	readonly printStyleInput = input<PrintStyleParams>(undefined, { alias: 'printStyle' });
+	/** Comma-separated stylesheet URLs. */
+	styleSheetFile = '';
+	/** Comma-separated HTTP(S) or relative stylesheet URLs. */
+	readonly styleSheetFileInput = input('', { alias: 'styleSheetFile' });
+	/** Complete CSS rules with standard declaration separators. Commas are preserved verbatim. */
+	printStyleArray: string[] = [];
+	/** Legacy options for callers that configure previews programmatically. */
+	printOptions: PrintOptions = new PrintOptions();
+
+	/** Mirror only changed template bindings so imperative assignments survive unrelated renders. */
+	ngOnChanges(changes: SimpleChanges<NgxPrintDirective<T>>): void {
+		if (changes.printSectionIdInput) {
+			this.printSectionId = this.printSectionIdInput();
+		}
+		if (changes.printTitleInput) {
+			this.printTitle = this.printTitleInput();
+		}
+		if (changes.useExistingCssInput) {
+			this.useExistingCss = this.useExistingCssInput();
+		}
+		if (changes.printDelayInput) {
+			this.printDelay = this.printDelayInput();
+		}
+		if (changes.matTableDataSourceInput) {
+			this.matTableDataSource = this.matTableDataSourceInput()!;
+		}
+		if (changes.paginatorInput) {
+			this.paginator = this.paginatorInput()!;
+		}
+		if (changes.paginatorIdInput) {
+			this.paginatorId = this.paginatorIdInput();
+		}
+		if (changes.inputFilterIdInput) {
+			this.inputFilterId = this.inputFilterIdInput();
+		}
+		if (changes.isMatTableInput) {
+			this.isMatTable = this.isMatTableInput();
+		}
+		if (changes.hideMatTablePaginatorInput) {
+			this.hideMatTablePaginator = this.hideMatTablePaginatorInput();
+		}
+		if (changes.previewOnlyInput) {
+			this.previewOnly = this.previewOnlyInput();
+		}
+		if (changes.printStyleInput) {
+			this.printStyle = this.printStyleInput();
+		}
+		if (changes.styleSheetFileInput) {
+			this.styleSheetFile = this.styleSheetFileInput();
+		}
+	}
+
+	/** Open synchronously during the click so popup blocking cannot leave a table unpaginated. */
+	print(): void {
+		const section: HTMLElement | null = this.document.getElementById(this.printSectionId ?? '');
+		if (!section || this.capturing) {
+			return;
+		}
+		const popup: Window | null | undefined = this.document.defaultView?.open('', '_blank', 'popup');
+		if (!popup) {
+			this.errors.handleError(new Error('NG Kit could not open the print window. Check your popup settings.'));
+			return;
+		}
+		popup.opener = null;
+		const doc: Document = popup.document;
+		const source: MatTableDataSource<T> | undefined = this.isMatTable && this.hideMatTablePaginator ? this.matTableDataSource : undefined;
+		const original: MatPaginator | null = source?.paginator ?? null;
+		const capture = (): void => {
+			try {
+				if (!popup.closed) {
+					void this.render(popup, doc, section).catch((error: unknown) => {
+						if (this.sameDocument(popup, doc)) {
+							popup.close();
+						}
+						this.errors.handleError(error);
+					});
+				}
+			} finally {
+				this.capturing = false;
+				if (source && original && !source.paginator) {
+					source.paginator = original;
+				}
+			}
+		};
+		if (!source || !original) {
+			capture();
+			return;
+		}
+		this.capturing = true;
+		const unregister: () => void = this.destroyRef.onDestroy(() => {
+			if (!source.paginator) {
+				source.paginator = original;
+			}
+			if (this.sameDocument(popup, doc)) {
+				popup.close();
+			}
+		});
+		source.paginator = null;
+		afterNextRender(
+			() => {
+				unregister();
+				capture();
+			},
+			{ injector: this.injector },
+		);
+		this.cdr.markForCheck();
+	}
+
+	private sameDocument(popup: Window, doc: Document): boolean {
+		try {
+			return !popup.closed && popup.document === doc;
+		} catch {
+			// A cross-origin navigation also replaces the document.
+			return false;
+		}
+	}
+
+	private async render(popup: Window, doc: Document, section: HTMLElement): Promise<void> {
+		if (!this.sameDocument(popup, doc)) {
+			throw new Error('The print window navigated away before the snapshot was ready.');
+		}
+		doc.title = this.printTitle ?? '';
+		doc.documentElement.lang = this.document.documentElement.lang || 'en';
+		const policy: HTMLMetaElement = doc.createElement('meta');
+		policy.httpEquiv = 'Content-Security-Policy';
+		policy.content = "script-src 'none'; object-src 'none'; frame-src 'none'; form-action 'none'; base-uri 'none'";
+		doc.head.append(policy);
+		const resources: Promise<void>[] = [];
+		if (this.useExistingCss) {
+			for (const node of Array.from(this.document.querySelectorAll<HTMLStyleElement | HTMLLinkElement>('style,link[rel~="stylesheet"]'))) {
+				if (node.disabled) {
+					continue;
+				}
+				if (node instanceof HTMLLinkElement) {
+					this.addStylesheet(doc, node.href, resources, node);
+				} else {
+					const copy: HTMLStyleElement = doc.importNode(node, true);
+					if (node.nonce) {
+						copy.nonce = node.nonce;
+					}
+					doc.head.append(copy);
+				}
+			}
+		}
+		for (const url of this.styleSheetFile.split(',')) {
+			if (url.trim()) {
+				this.addStylesheet(doc, url.trim(), resources);
+			}
+		}
+		const styles: HTMLStyleElement = doc.createElement('style');
+		if (this.nonce) {
+			styles.nonce = this.nonce;
+		}
+		const rules: string[] = Object.entries(this.printStyle?.values ?? {}).map(([selector, properties]) => {
+			const declarations: string[] = Object.entries(properties).map(([key, value]) => key + ':' + value);
+			return selector + '{' + declarations.join(';') + '}';
+		});
+		styles.textContent = [...this.printStyleArray, ...rules].join('\n');
+		doc.head.append(styles);
+		// Strip active content in an inert document before inserting any nodes into the popup.
+		const copy: HTMLElement = this.document.implementation.createHTMLDocument().importNode(section, true);
+		const excluded: string[] = this.isMatTable ? [this.inputFilterId, this.paginatorId] : [];
+		if (this.isMatTable && this.hideMatTablePaginator && !this.paginatorId) {
+			copy.querySelector('mat-paginator')?.remove();
+		}
+		for (const element of [copy, ...Array.from(copy.querySelectorAll('*'))]) {
+			if (element.matches('script,iframe,object,embed,base,meta,link,template') || (element.id && excluded.includes(element.id))) {
+				if (element === copy) {
+					throw new Error('Invalid print section');
+				}
+				element.remove();
+				continue;
+			}
+			for (const name of element.getAttributeNames()) {
+				if (/^(on|srcdoc$|action$|formaction$)/i.test(name)) {
+					element.removeAttribute(name);
+				}
+			}
+		}
+		doc.body.replaceChildren(copy);
+		if (this.printOptions.previewOnly) {
+			return;
+		}
+		for (const image of Array.from(doc.images)) {
+			image.loading = 'eager';
+			if (!image.complete) {
+				resources.push(this.ready(image));
+			}
+		}
+		const delay: number = this.printDelay;
+		// A blocked stylesheet or font can stay pending indefinitely in a blank popup.
+		// Ready pages print immediately. Slow pages fall back to the available styles.
+		let timeout: ReturnType<typeof setTimeout> | undefined;
+		try {
+			await Promise.race([
+				Promise.all(resources).then(() => doc.fonts.ready),
+				new Promise<void>((resolve) => {
+					timeout = setTimeout(resolve, 5000);
+				}),
+			]);
+		} finally {
+			clearTimeout(timeout);
+		}
+		if (delay > 0) {
+			await new Promise<void>((resolve) => setTimeout(resolve, delay));
+		}
+		if (popup.closed) {
+			return;
+		}
+		if (!this.sameDocument(popup, doc)) {
+			throw new Error('The print window navigated away before printing.');
+		}
+		popup.addEventListener('afterprint', () => popup.close(), { once: true });
+		popup.print();
+	}
+
+	private addStylesheet(doc: Document, path: string, resources: Promise<void>[], source?: HTMLLinkElement): void {
+		let url: URL;
+		try {
+			url = new URL(path, this.document.baseURI);
+		} catch {
+			return;
+		}
+		if (!['http:', 'https:'].includes(url.protocol)) {
+			return;
+		}
+		const link: HTMLLinkElement = doc.createElement('link');
+		link.rel = 'stylesheet';
+		link.href = url.href;
+		if (source) {
+			link.media = source.media;
+			link.integrity = source.integrity;
+			link.referrerPolicy = source.referrerPolicy;
+			if (source.crossOrigin !== null) {
+				link.crossOrigin = source.crossOrigin;
+			}
+		}
+		const nonce: string | null = source ? source.nonce || null : this.nonce;
+		if (nonce) {
+			link.nonce = nonce;
+		}
+		resources.push(this.ready(link));
+		doc.head.append(link);
+	}
+
+	private ready(resource: HTMLElement): Promise<void> {
+		return new Promise<void>((resolve) => {
+			resource.addEventListener('load', () => resolve(), { once: true });
+			resource.addEventListener('error', () => resolve(), { once: true });
+		});
+	}
 }

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, ChangeDetectorRef, Component, effect, inject, input, type OnInit, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, input, linkedSignal, output } from '@angular/core';
 
 export type AlertType = 'info' | 'primary' | 'secondary' | 'success' | 'warning' | 'danger' | 'dark' | 'light';
 
@@ -14,8 +14,7 @@ export type AlertType = 'info' | 'primary' | 'secondary' | 'success' | 'warning'
 	styleUrls: ['./alert.component.scss'],
 	changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class AlertComponent implements OnInit {
-	cdr = inject(ChangeDetectorRef);
+export class AlertComponent {
 	/**
 	 * Type of the BootStrap Alert. Following values are supported. See BootStrap docs for more information
 	 */
@@ -29,12 +28,15 @@ export class AlertComponent implements OnInit {
 	/**
 	 *  Writable signal for isOpen
 	 */
-	open = signal(this.isOpen());
+	open = linkedSignal((): boolean => this.isOpen());
 
 	/**
 	 * If set, displays an inline “Close” button
 	 */
 	dismissible = input(true);
+
+	/** Accessible name of the close button. */
+	closeLabel = input('Close');
 
 	/**
 	 * If set, dismisses the alert after Dismiss Timeout
@@ -57,29 +59,18 @@ export class AlertComponent implements OnInit {
 	closed = output<void>();
 
 	constructor() {
-		// React to isOpen input changes
-		effect(() => {
-			this.open.set(this.isOpen());
+		effect((onCleanup): void => {
+			if (!this.open() || !this.dismissOnTimeout()) {
+				return;
+			}
+
+			const timeout: ReturnType<typeof setTimeout> = setTimeout((): void => this.closeAlert(), this.dismissTimeout());
+			onCleanup((): void => clearTimeout(timeout));
 		});
 	}
 
 	/**
-	 * Initialize the component and settings
-	 *
-	 * @author Pavan Kumar Jadda
-	 * @since 12.0.0
-	 */
-	ngOnInit(): void {
-		if (this.dismissOnTimeout()) {
-			setTimeout(() => {
-				this.closeAlert();
-				this.cdr.markForCheck();
-			}, this.dismissTimeout());
-		}
-	}
-
-	/**
-	 * Closes BootStrap Alert if not open
+	 * Closes the alert and emits `closed` when the alert is open.
 	 *
 	 * @author Pavan Kumar Jadda
 	 * @since 12.0.0

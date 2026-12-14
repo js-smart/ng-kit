@@ -3,21 +3,6 @@ import { BaseButtonDirective } from '../base-button/base-button.directive';
 
 @Directive({
 	selector: '[excelExportButton]',
+	host: { style: 'margin-left: 20px; margin-right: 20px; width: 100px; color: white; background-color: darkgreen; border-radius: 24px;' },
 })
-export class ExcelExportButtonDirective extends BaseButtonDirective {
-	constructor() {
-		super();
-		const styles = [
-			{ property: 'margin-left', value: '20px' },
-			{ property: 'margin-right', value: '20px' },
-			{ property: 'width', value: '100px' },
-			{ property: 'color', value: 'white' },
-			{ property: 'background-color', value: 'darkgreen' },
-			{ property: 'border-radius', value: '24px' },
-		];
-
-		styles.forEach((style) => {
-			this.elementRef.nativeElement.style[style.property] = style.value;
-		});
-	}
-}
+export class ExcelExportButtonDirective extends BaseButtonDirective {}

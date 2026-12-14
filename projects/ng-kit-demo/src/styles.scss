@@ -1,14 +1,15 @@
 @use '@angular/material' as mat;
+@use '../../ng-kit/src/assets/app-mat-snack-bar.css';
 
 /* Third-party CSS: Bootstrap powers the button/alert demos; highlight.js styles
    the code blocks. (The legacy indigo-pink prebuilt theme is replaced by the
    Material 3 theme below.) */
-$enable-cssgrid: true;
-@import 'bootstrap/scss/bootstrap';
-@import 'highlight.js/styles/github-dark.css';
-@import 'assets/app-variables';
-@import 'assets/app-buttons';
-@import 'assets/app-mat-snack-bar';
+@use 'bootstrap/scss/bootstrap' with (
+	$enable-cssgrid: true
+);
+@use 'highlight.js/styles/github-dark.css';
+@use 'assets/app-variables';
+@use 'assets/app-buttons';
 
 /* ── Angular Material 3 theme ──────────────────────────────────────────────
    `color-scheme: light dark` makes the emitted --mat-sys-* system colors flip

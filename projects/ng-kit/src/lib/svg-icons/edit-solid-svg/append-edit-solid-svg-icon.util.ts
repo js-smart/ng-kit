@@ -2,23 +2,25 @@ import { ComponentRef, ViewContainerRef } from '@angular/core';
 import { EditSolidSvgComponent } from './edit-solid-svg.component';
 
 /**
- * Mounts {@link EditSolidSvgComponent} into a host element with a text label.
+ * Inserts {@link EditSolidSvgComponent} before the host label and supplies a fallback label for empty hosts.
  * Destroys any previously mounted icon component reference.
  */
 export function mountEditSolidSvgIcon(
 	viewContainerRef: ViewContainerRef,
 	document: Document,
 	host: HTMLElement,
-	label: string,
+	fallbackLabel: string,
 	iconComponentRef: ComponentRef<EditSolidSvgComponent> | null,
 ): ComponentRef<EditSolidSvgComponent> {
 	iconComponentRef?.destroy();
 
-	const componentRef = viewContainerRef.createComponent(EditSolidSvgComponent);
+	const materialLabel: Element | undefined = Array.from(host.children).find((child) => child.classList.contains('mdc-button__label'));
+	const labelContainer: Element = materialLabel ?? host;
+	if (!labelContainer.hasChildNodes()) {
+		labelContainer.appendChild(document.createTextNode(fallbackLabel));
+	}
 
-	host.textContent = '';
-	host.appendChild(componentRef.location.nativeElement);
-	host.appendChild(document.createTextNode(' ' + label));
-
+	const componentRef: ComponentRef<EditSolidSvgComponent> = viewContainerRef.createComponent(EditSolidSvgComponent);
+	host.insertBefore(componentRef.location.nativeElement, materialLabel ?? host.firstChild);
 	return componentRef;
 }

@@ -359,3 +359,128 @@ describe('DEFAULT_CONFIG.getOptionLabel (B11)', () => {
 		expect(DEFAULT_CONFIG.getOptionLabel('str')).toBe('str');
 	});
 });
+
+describe('NgAutocompleteState interaction sequences', () => {
+	it('preserves the selected object when a freeSolo field blurs', () => {
+		const option = { label: 'Alpha' };
+		const state = new NgAutocompleteState({
+			options: signal([option]),
+			value: signal<typeof option | readonly (typeof option)[] | null>(null),
+			inputValue: signal(''),
+			open: signal(false),
+			config: signal({ ...DEFAULT_CONFIG, autoSelect: true, freeSolo: true } as NgAutocompleteConfig<typeof option>),
+		});
+		state.openPopup('input');
+		state.selectOption(option);
+		state.handleBlur();
+		expect(state.value()).toBe(option);
+	});
+
+	it('removes a selected single chip after reset with Backspace', () => {
+		const { state, value } = makeState({ singleChip: true });
+		state.selectOption('Alpha');
+		expect(state.inputValue()).toBe('');
+		state.resetInputValue();
+		expect(state.handleKeyDown(new KeyboardEvent('keydown', { key: 'Backspace' }))).toBe(true);
+		expect(value()).toBeNull();
+	});
+
+	it('allows keyboard selection after the touch-scrolled popup has closed', () => {
+		const { state, value } = makeState();
+		state.openPopup('input');
+		state.handleOptionTouchStart(0);
+		state.notifyScroll();
+		state.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }));
+		state.openPopup('keyboard');
+		state.moveHighlight(1);
+		state.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }));
+		expect(value()).toBe('Alpha');
+	});
+
+	it('leaves Enter to an active input method editor', () => {
+		const { state, value } = makeState({ autoHighlight: true });
+		state.openPopup('input');
+		expect(state.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true }))).toBe(false);
+		expect(value()).toBeNull();
+	});
+
+	it.each([false, true])('ignores WebKit IME confirmation with freeSolo=%s', (freeSolo: boolean) => {
+		const { state, value }: TestState = makeState({ autoHighlight: true, freeSolo });
+		state.handleInput('Al');
+		const confirmation: KeyboardEvent = new KeyboardEvent('keydown', { key: 'Enter', isComposing: false });
+		Object.defineProperty(confirmation, 'keyCode', { value: 229 });
+		expect(state.handleKeyDown(confirmation)).toBe(false);
+		expect(value()).toBeNull();
+		expect(state.open()).toBe(true);
+		expect(state.handleKeyDown(new KeyboardEvent('keydown', { key: 'Enter' }))).toBe(true);
+		expect(value()).toBe(freeSolo ? 'Al' : 'Alpha');
+	});
+
+	it('uses the selection key for fixed chips and toggling refreshed options', () => {
+		const { state, value }: TestState = makeState(
+			{
+				multiple: true,
+				getSelectionKey: (item: string): string => item.toLowerCase(),
+				fixedOptions: ['alpha'],
+			},
+			{ value: ['Alpha', 'Beta'] },
+		);
+		expect(state.isFixed('ALPHA')).toBe(true);
+		state.removeValueAt(0);
+		state.selectOption('ALPHA');
+		expect(value()).toEqual(['Alpha', 'Beta']);
+		state.selectOption('BETA');
+		expect(value()).toEqual(['Alpha']);
+		state.selectOption('beta');
+		expect(value()).toEqual(['Alpha', 'beta']);
+	});
+
+	it('gives a custom comparator priority over matching selection keys', () => {
+		const { state, value }: TestState = makeState(
+			{
+				multiple: true,
+				getSelectionKey: (item: string): string => item.toLowerCase(),
+				isOptionEqualToValue: (option: string, selected: string): boolean => option === selected,
+				fixedOptions: ['Alpha'],
+			},
+			{ value: ['Alpha'] },
+		);
+		expect(state.isFixed('ALPHA')).toBe(false);
+		expect(state.isSelected('ALPHA')).toBe(false);
+		state.selectOption('ALPHA');
+		expect(value()).toEqual(['Alpha', 'ALPHA']);
+		state.selectOption('ALPHA');
+		expect(value()).toEqual(['Alpha']);
+	});
+
+	it('indexes refreshed objects once per selection and once per option', () => {
+		interface Item {
+			id: number;
+		}
+		const options: Item[] = Array.from({ length: 10000 }, (_, id) => ({ id }));
+		const getSelectionKey = vi.fn((item: Item): number => item.id);
+		const state = new NgAutocompleteState<Item>({
+			options: signal(options),
+			value: signal<Item | readonly Item[] | null>(options.slice(0, 100).map((item) => ({ ...item }))),
+			inputValue: signal(''),
+			open: signal(false),
+			config: signal({ ...DEFAULT_CONFIG, multiple: true, getSelectionKey } as NgAutocompleteConfig<Item>),
+		});
+		expect(state.flatOptions().filter((item) => item.selected)).toHaveLength(100);
+		expect(getSelectionKey).toHaveBeenCalledTimes(10100);
+		state.selectOption(options[0]);
+		expect(state.selectedValues()).toHaveLength(99);
+		expect(state.isSelected(options[0])).toBe(false);
+	});
+
+	it('rebuilds selection membership on changes and respects custom comparators', () => {
+		const { state, value, config } = makeState({ multiple: true }, { value: ['Alpha'] });
+		expect(state.flatOptions().map((item) => item.selected)).toEqual([true, false, false]);
+		value.set(['Beta', 'gamma']);
+		expect(state.flatOptions().map((item) => item.selected)).toEqual([false, true, false]);
+		config.update((c) => ({ ...c, isOptionEqualToValue: (a: string, b: string): boolean => a.toLowerCase() === b.toLowerCase() }));
+		expect(state.flatOptions().map((item) => item.selected)).toEqual([false, true, true]);
+		config.update((c) => ({ ...c, filterSelectedOptions: true }));
+		expect(state.flatOptions().map((item) => item.option)).toEqual(['Alpha']);
+	});
+});

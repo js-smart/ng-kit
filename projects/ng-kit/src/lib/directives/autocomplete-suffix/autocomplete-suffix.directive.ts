@@ -1,183 +1,217 @@
 import {
-	AfterViewInit,
-	ApplicationRef,
+	afterEveryRender,
+	afterNextRender,
 	ComponentRef,
-	createComponent,
 	DestroyRef,
 	Directive,
 	ElementRef,
-	EnvironmentInjector,
 	inject,
+	Injector,
+	input,
 	Renderer2,
+	ViewContainerRef,
 } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NgControl } from '@angular/forms';
-import { MatAutocompleteTrigger } from '@angular/material/autocomplete';
+import { MatAutocomplete, MatAutocompleteTrigger } from '@angular/material/autocomplete';
 import { AutocompleteClearButtonComponent } from './autocomplete-clear-button.component';
 import { AutocompleteDropdownButtonComponent } from './autocomplete-dropdown-button.component';
 
+const nativeSuffixSelector = '.mat-mdc-form-field-icon-suffix:not([data-ng-kit-autocomplete-suffix])';
+
 /**
- * Single directive that adds clear and dropdown-toggle icon buttons to a
- * Material autocomplete input. Unlike {@link LibAutocompleteActionsDirective},
- * this directive is applied directly to the `input` element and does not require
- * an anchor directive or a separate suffix component.
- *
- * Usage:
- * ```html
- * <mat-form-field appearance="outline">
- *   <mat-label>City</mat-label>
- *   <input matInput [matAutocomplete]="auto" formControlName="city" autocompleteSuffix />
- *   <mat-autocomplete #auto="matAutocomplete"> … </mat-autocomplete>
- * </mat-form-field>
- * ```
- *
- * @author Pavan Kumar Jadda
- * @since 21.8.0
+ * Adds clear and dropdown buttons to a Material autocomplete.
+ * Pass a projected suffix to avoid depending on the form field's internal layout.
+ * @example
+ * <input matInput [matAutocomplete]="auto" [autocompleteSuffix]="actions" />
+ * <span matSuffix #actions></span>
  */
 @Directive({
 	selector: 'input[matAutocomplete][autocompleteSuffix]',
-	standalone: true,
+	host: { '(input)': 'syncButtons()' },
 })
-export class AutocompleteSuffixDirective implements AfterViewInit {
-	private readonly trigger = inject(MatAutocompleteTrigger);
-	private readonly el = inject(ElementRef<HTMLInputElement>);
-	private readonly renderer = inject(Renderer2);
-	private readonly destroyRef = inject(DestroyRef);
-	private readonly ngControl = inject(NgControl, { optional: true, self: true });
-	private readonly appRef = inject(ApplicationRef);
-	private readonly envInjector = inject(EnvironmentInjector);
+export class AutocompleteSuffixDirective {
+	/** Optional element carrying matSuffix. Bare autocompleteSuffix retains automatic placement. */
+	readonly autocompleteSuffix = input<HTMLElement | '' | null | undefined>('');
+	private readonly trigger: MatAutocompleteTrigger = inject(MatAutocompleteTrigger);
+	private readonly el: HTMLInputElement = inject(ElementRef<HTMLInputElement>).nativeElement;
+	private readonly renderer: Renderer2 = inject(Renderer2);
+	private readonly destroyRef: DestroyRef = inject(DestroyRef);
+	private readonly injector: Injector = inject(Injector);
+	private readonly ngControl: NgControl | null = inject(NgControl, { optional: true, self: true });
+	private readonly views: ViewContainerRef = inject(ViewContainerRef);
+	private container?: HTMLElement;
+	private automaticTarget?: HTMLElement;
+	private automaticWrapper?: HTMLElement;
+	private suffixObserver?: MutationObserver;
+	private clearRef?: ComponentRef<AutocompleteClearButtonComponent>;
+	private dropdownRef?: ComponentRef<AutocompleteDropdownButtonComponent>;
+	private disabled: boolean | undefined;
+	private visible: boolean | undefined;
 
-	private clearRef: ComponentRef<AutocompleteClearButtonComponent> | null = null;
-	private dropdownRef: ComponentRef<AutocompleteDropdownButtonComponent> | null = null;
-	private isExpanded = false;
-	private readonly unlisten: (() => void)[] = [];
-
-	ngAfterViewInit(): void {
-		this.createSuffixElements();
-		this.setupListeners();
-		this.updateClearButtonVisibility();
+	constructor() {
+		// Native readonly and silent form updates need not emit statusChanges.
+		afterEveryRender((): void => {
+			this.placeButtons();
+			this.syncButtons();
+		});
+		this.destroyRef.onDestroy((): void => {
+			this.suffixObserver?.disconnect();
+			this.container?.remove();
+			this.automaticWrapper?.remove();
+		});
 	}
 
-	private createSuffixElements(): void {
-		const formField = this.el.nativeElement.closest('mat-form-field');
-		if (!formField) {
-			return;
+	private placeButtons(): void {
+		const explicitTarget: HTMLElement | '' | null | undefined = this.autocompleteSuffix();
+		if (explicitTarget && this.automaticTarget) {
+			this.suffixObserver?.disconnect();
+			this.suffixObserver = undefined;
+			this.automaticTarget = undefined;
+		}
+		const target: HTMLElement | null = explicitTarget || this.getAutomaticTarget();
+		if (target) {
+			this.container ??= this.createButtons();
+			if (this.container.parentElement !== target) {
+				target.append(this.container);
+			}
+		} else {
+			this.container?.remove();
+		}
+		if (this.automaticWrapper && this.automaticWrapper !== target) {
+			this.automaticWrapper.remove();
+			this.automaticWrapper = undefined;
+		}
+	}
+
+	private getAutomaticTarget(): HTMLElement | null {
+		if (this.automaticTarget) {
+			return this.automaticTarget;
 		}
 
-		const flexContainer = formField.querySelector('.mat-mdc-form-field-flex');
-		if (!flexContainer) {
-			return;
+		const flex: HTMLElement | null | undefined = this.el.closest('mat-form-field')?.querySelector<HTMLElement>('.mat-mdc-form-field-flex');
+		if (!flex) {
+			return null;
 		}
 
-		let suffixWrapper = flexContainer.querySelector('.mat-mdc-form-field-icon-suffix');
-		if (!suffixWrapper) {
-			suffixWrapper = this.renderer.createElement('div');
-			this.renderer.addClass(suffixWrapper, 'mat-mdc-form-field-icon-suffix');
-			this.renderer.setAttribute(suffixWrapper, 'data-mat-icon-type', 'font');
-			this.renderer.appendChild(flexContainer, suffixWrapper);
+		this.automaticTarget = this.findAutomaticTarget(flex);
+		// Material conditionally creates its native suffix when the projected suffix list changes.
+		this.suffixObserver = new MutationObserver((records: MutationRecord[]): void => {
+			const targetChanged: boolean = records.some(
+				(record: MutationRecord): boolean =>
+					Array.from(record.removedNodes).some((node: Node): boolean => node === this.automaticTarget) ||
+					Array.from(record.addedNodes).some((node: Node): boolean => node instanceof Element && node.matches(nativeSuffixSelector)),
+			);
+			if (targetChanged) {
+				this.automaticTarget = this.findAutomaticTarget(flex);
+				this.placeButtons();
+			}
+		});
+		this.suffixObserver.observe(flex, { childList: true });
+		return this.automaticTarget;
+	}
+
+	private findAutomaticTarget(flex: HTMLElement): HTMLElement {
+		const nativeSuffix: HTMLElement | null = flex.querySelector(`:scope > ${nativeSuffixSelector}`);
+		if (nativeSuffix) {
+			return nativeSuffix;
 		}
 
-		const container = this.renderer.createElement('div');
-		this.renderer.setStyle(container, 'display', 'flex');
+		if (!this.automaticWrapper) {
+			this.automaticWrapper = this.renderer.createElement('div') as HTMLElement;
+			this.renderer.addClass(this.automaticWrapper, 'mat-mdc-form-field-icon-suffix');
+			this.renderer.setAttribute(this.automaticWrapper, 'data-mat-icon-type', 'font');
+			this.renderer.setAttribute(this.automaticWrapper, 'data-ng-kit-autocomplete-suffix', '');
+		}
+		if (this.automaticWrapper.parentElement !== flex) {
+			flex.append(this.automaticWrapper);
+		}
+		return this.automaticWrapper;
+	}
+
+	private createButtons(): HTMLElement {
+		const container: HTMLElement = this.renderer.createElement('span');
+		this.renderer.setStyle(container, 'display', 'inline-flex');
 		this.renderer.setStyle(container, 'align-items', 'center');
-
-		this.clearRef = createComponent(AutocompleteClearButtonComponent, { environmentInjector: this.envInjector });
-		this.appRef.attachView(this.clearRef.hostView);
-		this.clearRef.instance.clicked.subscribe((e) => this.clearInput(e));
-		this.renderer.setStyle(this.clearRef.location.nativeElement, 'visibility', 'hidden');
-
-		this.dropdownRef = createComponent(AutocompleteDropdownButtonComponent, { environmentInjector: this.envInjector });
-		this.appRef.attachView(this.dropdownRef.hostView);
-		this.dropdownRef.instance.clicked.subscribe((e) => this.togglePanel(e));
-
-		this.renderer.appendChild(container, this.clearRef.location.nativeElement);
-		this.renderer.appendChild(container, this.dropdownRef.location.nativeElement);
-		this.renderer.appendChild(suffixWrapper, container);
-
-		this.destroyRef.onDestroy(() => {
-			this.clearRef?.destroy();
-			this.dropdownRef?.destroy();
+		this.clearRef = this.views.createComponent(AutocompleteClearButtonComponent);
+		this.dropdownRef = this.views.createComponent(AutocompleteDropdownButtonComponent);
+		this.clearRef.instance.clicked.subscribe((event: MouseEvent) => this.clearInput(event));
+		this.dropdownRef.instance.clicked.subscribe((event: MouseEvent) => this.togglePanel(event));
+		container.append(this.clearRef.location.nativeElement, this.dropdownRef.location.nativeElement);
+		const autocomplete: MatAutocomplete = this.trigger.autocomplete;
+		autocomplete.opened.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => {
+			this.dropdownRef?.instance.expanded.set(true);
+			afterNextRender(
+				() => {
+					if (!this.trigger.panelOpen) {
+						return;
+					}
+					const panel: HTMLElement | undefined = autocomplete.panel?.nativeElement;
+					panel?.querySelector('[role="option"][aria-selected="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+				},
+				{ injector: this.injector },
+			);
 		});
+		autocomplete.closed.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.dropdownRef?.instance.expanded.set(false));
+		this.ngControl?.control?.events.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(() => this.syncButtons());
+		return container;
 	}
 
-	private setupListeners(): void {
-		this.unlisten.push(this.renderer.listen(this.el.nativeElement, 'input', () => this.updateClearButtonVisibility()));
+	private get blocked(): boolean {
+		return this.el.disabled || this.el.readOnly || !!this.ngControl?.disabled || this.trigger.autocompleteDisabled;
+	}
 
-		const autocomplete = this.trigger.autocomplete;
-
-		const openedSub = autocomplete.opened.subscribe(() => {
-			this.isExpanded = true;
-			this.updateDropdownIcon();
-			this.scrollSelectedOptionIntoView();
-		});
-		const closedSub = autocomplete.closed.subscribe(() => {
-			this.isExpanded = false;
-			this.updateDropdownIcon();
-			this.updateClearButtonVisibility();
-		});
-
-		const selectedSub = autocomplete.optionSelected.subscribe(() => this.updateClearButtonVisibility());
-
-		let valueChangesSub: { unsubscribe(): void } | null = null;
-		if (this.ngControl?.control) {
-			valueChangesSub = this.ngControl.control.valueChanges.subscribe(() => this.updateClearButtonVisibility());
+	protected syncButtons(): void {
+		if (!this.clearRef || !this.dropdownRef) {
+			return;
 		}
-
-		this.destroyRef.onDestroy(() => {
-			this.unlisten.forEach((fn) => fn());
-			openedSub.unsubscribe();
-			closedSub.unsubscribe();
-			selectedSub.unsubscribe();
-			valueChangesSub?.unsubscribe();
-		});
+		const disabled: boolean = this.blocked;
+		const value: unknown = this.ngControl?.value;
+		const visible: boolean = !disabled && (this.el.value !== '' || (value != null && value !== ''));
+		if (disabled !== this.disabled) {
+			this.disabled = disabled;
+			this.clearRef.setInput('disabled', disabled);
+			this.dropdownRef.setInput('disabled', disabled);
+			this.clearRef.changeDetectorRef.detectChanges();
+			this.dropdownRef.changeDetectorRef.detectChanges();
+		}
+		if (visible !== this.visible) {
+			this.visible = visible;
+			this.renderer.setStyle(this.clearRef.location.nativeElement, 'visibility', visible ? 'visible' : 'hidden');
+		}
+		if (disabled && this.trigger.panelOpen) {
+			this.trigger.closePanel();
+		}
 	}
 
-	private clearInput(event: Event): void {
+	private clearInput(event: MouseEvent): void {
 		event.preventDefault();
 		event.stopPropagation();
-		this.trigger.closePanel();
-		this.el.nativeElement.value = '';
-
-		if (this.ngControl?.control) {
-			this.ngControl.control.setValue(null, { emitEvent: true });
-			this.ngControl.control.markAsTouched();
+		if (this.blocked) {
+			return;
 		}
-
-		this.updateClearButtonVisibility();
-		queueMicrotask(() => this.el.nativeElement.focus());
+		this.trigger.closePanel();
+		this.el.value = '';
+		this.ngControl?.control?.setValue(null);
+		this.ngControl?.control?.markAsDirty();
+		this.ngControl?.control?.markAsTouched();
+		this.syncButtons();
+		queueMicrotask(() => {
+			if (!this.destroyRef.destroyed && !this.blocked) {
+				this.el.focus();
+			}
+		});
 	}
 
-	private togglePanel(event: Event): void {
+	private togglePanel(event: MouseEvent): void {
 		event.stopPropagation();
+		if (this.blocked) {
+			return;
+		}
 		if (this.trigger.panelOpen) {
 			this.trigger.closePanel();
 		} else {
 			this.trigger.openPanel();
-		}
-	}
-
-	private updateClearButtonVisibility(): void {
-		const hasValue = !!(this.el.nativeElement.value || this.ngControl?.control?.value);
-		if (this.clearRef) {
-			this.renderer.setStyle(this.clearRef.location.nativeElement, 'visibility', hasValue ? 'visible' : 'hidden');
-		}
-	}
-
-	private scrollSelectedOptionIntoView(): void {
-		requestAnimationFrame(() => {
-			requestAnimationFrame(() => {
-				const panelEl = this.trigger.autocomplete.panel?.nativeElement as HTMLElement | undefined;
-				if (!panelEl) {
-					return;
-				}
-				const selected = panelEl.querySelector('.mat-mdc-option.mdc-list-item--selected') as HTMLElement | null;
-				selected?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-			});
-		});
-	}
-
-	private updateDropdownIcon(): void {
-		if (this.dropdownRef) {
-			this.dropdownRef.instance.expanded.set(this.isExpanded);
 		}
 	}
 }

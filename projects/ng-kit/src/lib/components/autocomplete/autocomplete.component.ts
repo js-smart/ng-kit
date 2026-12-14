@@ -1,11 +1,13 @@
 import type { ConnectedPosition } from '@angular/cdk/overlay';
-import { CdkConnectedOverlay, OverlayModule } from '@angular/cdk/overlay';
-import { CdkVirtualScrollViewport, ScrollingModule } from '@angular/cdk/scrolling';
-import { NgTemplateOutlet } from '@angular/common';
+import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
+import { CdkVirtualScrollViewport, CdkFixedSizeVirtualScroll, CdkVirtualForOf } from '@angular/cdk/scrolling';
+import { NgTemplateOutlet, isPlatformBrowser } from '@angular/common';
 import {
 	Component,
+	DOCUMENT,
 	DestroyRef,
 	ElementRef,
+	PLATFORM_ID,
 	TemplateRef,
 	computed,
 	contentChild,
@@ -20,11 +22,10 @@ import {
 	viewChild,
 } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
-import { MatButtonModule } from '@angular/material/button';
-import { MatChipGrid, MatChipsModule } from '@angular/material/chips';
-import { MatFormField, MatFormFieldModule } from '@angular/material/form-field';
-import { MatIconModule } from '@angular/material/icon';
-import { MatInput, MatInputModule } from '@angular/material/input';
+import { MatIconButton } from '@angular/material/button';
+import { MatChipGrid, MatChipInput, MatChipRow, MatChipRemove } from '@angular/material/chips';
+import { MatFormField, MatLabel, MatError, MatHint, MatSuffix } from '@angular/material/form-field';
+import { MatInput } from '@angular/material/input';
 import { NgAutocompleteState } from './autocomplete-state';
 import {
 	NgClearIconDef,
@@ -57,13 +58,22 @@ let nextId = 0;
 	selector: 'autocomplete, lib-autocomplete',
 	imports: [
 		NgTemplateOutlet,
-		OverlayModule,
-		ScrollingModule,
-		MatFormFieldModule,
-		MatInputModule,
-		MatChipsModule,
-		MatIconModule,
-		MatButtonModule,
+		CdkConnectedOverlay,
+		CdkOverlayOrigin,
+		CdkVirtualScrollViewport,
+		CdkFixedSizeVirtualScroll,
+		CdkVirtualForOf,
+		MatFormField,
+		MatLabel,
+		MatError,
+		MatHint,
+		MatSuffix,
+		MatInput,
+		MatChipGrid,
+		MatChipInput,
+		MatChipRow,
+		MatChipRemove,
+		MatIconButton,
 	],
 	providers: [
 		{
@@ -105,8 +115,10 @@ export class AutocompleteComponent<T> implements ControlValueAccessor {
 	// ── identity & labels ────────────────────────────────────────────────────
 	readonly getOptionLabel = input<(option: T) => string>(DEFAULT_CONFIG.getOptionLabel as (option: T) => string);
 	readonly getOptionKey = input<(option: T) => string | number>(DEFAULT_CONFIG.getOptionKey as (option: T) => string | number);
+	/** Opt in to indexed selection for objects sharing a stable key across refreshes. Custom equality takes precedence. */
+	readonly getSelectionKey = input<(option: T) => string | number>();
 	readonly getOptionDisabled = input<(option: T) => boolean>(() => false);
-	readonly isOptionEqualToValue = input<(option: T, value: T) => boolean>((a, b) => a === b);
+	readonly isOptionEqualToValue = input<(option: T, value: T) => boolean>(DEFAULT_CONFIG.isOptionEqualToValue);
 	readonly groupBy = input<((option: T) => string) | null>(null);
 	readonly filterOptions = input<FilterOptionsFn<T>>(defaultFilterOptions as unknown as FilterOptionsFn<T>);
 
@@ -217,6 +229,7 @@ export class AutocompleteComponent<T> implements ControlValueAccessor {
 	private readonly config = computed<NgAutocompleteConfig<T>>(() => ({
 		getOptionLabel: this.getOptionLabel(),
 		getOptionKey: this.getOptionKey(),
+		getSelectionKey: this.getSelectionKey(),
 		getOptionDisabled: this.getOptionDisabled(),
 		isOptionEqualToValue: this.isOptionEqualToValue(),
 		groupBy: this.groupBy(),
@@ -253,15 +266,15 @@ export class AutocompleteComponent<T> implements ControlValueAccessor {
 		open: this.open,
 		config: this.config,
 		events: {
-			change: (value, reason, option) => {
+			change: (value, reason, option): void => {
 				this.onChangeFn(value);
 				this.valueChanged.emit({ value, reason, option });
 			},
-			inputChange: (value, reason) => this.inputChanged.emit({ value, reason }),
-			opened: (reason) => this.opened.emit(reason),
-			closed: (reason) => this.closed.emit(reason),
-			highlightChange: (option, reason) => this.highlightChanged.emit({ option, reason }),
-			requestBlur: () => this.inputEl()?.nativeElement.blur(),
+			inputChange: (value, reason): void => this.inputChanged.emit({ value, reason }),
+			opened: (reason): void => this.opened.emit(reason),
+			closed: (reason): void => this.closed.emit(reason),
+			highlightChange: (option, reason): void => this.highlightChanged.emit({ option, reason }),
+			requestBlur: (): void => this.inputEl()?.nativeElement.blur(),
 		},
 	});
 
@@ -287,7 +300,7 @@ export class AutocompleteComponent<T> implements ControlValueAccessor {
 				disabled: this.disabled(),
 				fixed: this.state.isFixed(item),
 				focused: this.state.focusedItemIndex() === index,
-				remove: () => this.state.removeValueAt(index),
+				remove: (): void => this.state.removeValueAt(index),
 			},
 		})),
 	);
@@ -319,9 +332,10 @@ export class AutocompleteComponent<T> implements ControlValueAccessor {
 	constructor() {
 		// Window losing focus (e.g. alt-tab) is not a user-initiated focus of
 		// this control; note it so the next `focus` event skips `openOnFocus`.
-		const onWindowBlur = () => this.state.noteWindowBlur();
-		window.addEventListener('blur', onWindowBlur);
-		inject(DestroyRef).onDestroy(() => window.removeEventListener('blur', onWindowBlur));
+		const browserWindow: Window | null = isPlatformBrowser(inject(PLATFORM_ID)) ? inject(DOCUMENT).defaultView : null;
+		const onWindowBlur = (): void => this.state.noteWindowBlur();
+		browserWindow?.addEventListener('blur', onWindowBlur);
+		inject(DestroyRef).onDestroy(() => browserWindow?.removeEventListener('blur', onWindowBlur));
 
 		// Apply `slotProps` class/attribute pass-through to the input and host root,
 		// diffing against what was last applied so removed props are cleaned up.
@@ -391,7 +405,7 @@ export class AutocompleteComponent<T> implements ControlValueAccessor {
 		// Keep the text box in sync when the value is changed from the outside
 		// (patchValue, another component, a reset).
 		effect(() => {
-			const selected = this.state.selectedValues();
+			const selected: readonly T[] = this.state.selectedValues();
 			untracked(() => {
 				if (this.state.focused()) {
 					return;
@@ -400,10 +414,11 @@ export class AutocompleteComponent<T> implements ControlValueAccessor {
 					return;
 				}
 				if (this.showSingleChip()) {
+					this.state.setInputValue('', 'reset');
 					return;
 				}
-				const current = this.inputValue();
-				const expected = selected[0] === undefined ? '' : this.getOptionLabel()(selected[0]);
+				const current: string = this.inputValue();
+				const expected: string = selected[0] === undefined ? '' : this.getOptionLabel()(selected[0]);
 				if (current !== expected && !this.freeSolo()) {
 					this.state.setInputValue(expected, 'reset');
 				}
@@ -413,14 +428,20 @@ export class AutocompleteComponent<T> implements ControlValueAccessor {
 		// Scroll the highlighted option into view — plain list or virtual.
 		effect(() => {
 			const index = this.state.highlightedIndex();
-			if (index < 0 || !this.state.open()) {
+			if (!browserWindow || index < 0 || !this.state.open()) {
 				return;
 			}
 			const viewport = this.viewport();
 			if (viewport) {
-				const range = viewport.getRenderedRange();
-				if (index < range.start || index >= range.end) {
-					viewport.scrollToIndex(index, 'smooth');
+				// CDK renders a buffer outside the visible viewport.
+				const start: number = viewport.measureScrollOffset();
+				const height: number = viewport.getViewportSize();
+				const top: number = index * this.itemSize();
+				const bottom: number = top + this.itemSize();
+				if (top < start || !height) {
+					viewport.scrollToIndex(index);
+				} else if (bottom > start + height) {
+					viewport.scrollToOffset(bottom - height);
 				}
 				return;
 			}
@@ -436,7 +457,7 @@ export class AutocompleteComponent<T> implements ControlValueAccessor {
 		effect(() => {
 			const completion = this.state.inlineCompletion();
 			const el = this.inputEl()?.nativeElement;
-			if (!el || completion == null) {
+			if (!browserWindow || !el || completion == null) {
 				return;
 			}
 			const typedLength = untracked(this.inputValue).length;
@@ -449,7 +470,7 @@ export class AutocompleteComponent<T> implements ControlValueAccessor {
 		// Match the overlay to the field, and keep it anchored: a connected overlay
 		// positions itself only on open, but chips resize the field under it.
 		effect((onCleanup) => {
-			if (!this.state.open()) {
+			if (!browserWindow || !this.state.open()) {
 				return;
 			}
 			const field = this.host.nativeElement.querySelector('.ng-field') as HTMLElement | null;
@@ -550,7 +571,7 @@ export class AutocompleteComponent<T> implements ControlValueAccessor {
 		this.state.closePopup('blur');
 	}
 
-	protected trackOption = (_: number, item: RenderedOption<T>) => item.key;
+	protected trackOption = (_: number, item: RenderedOption<T>): string | number => item.key;
 
 	focusInput(): void {
 		this.inputEl()?.nativeElement.focus();

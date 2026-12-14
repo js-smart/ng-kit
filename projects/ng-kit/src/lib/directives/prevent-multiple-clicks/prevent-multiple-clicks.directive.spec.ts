@@ -12,7 +12,7 @@ class TestComponent {
 	throttleTime = 2000;
 	clicks: Event[] = [];
 
-	onClick(event: Event) {
+	onClick(event: Event): void {
 		this.clicks.push(event);
 	}
 }
